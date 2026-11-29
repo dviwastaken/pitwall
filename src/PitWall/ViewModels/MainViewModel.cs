@@ -6,6 +6,7 @@ using LiveChartsCore.Defaults;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using PitWall.Models;
+using PitWall.Services;
 using SkiaSharp;
 
 namespace PitWall.ViewModels;
@@ -34,11 +35,36 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public Axis[] TorqueAxis { get; } = [new Axis { TextSize = 11 }];
     public Axis[] SpeedAxis { get; } = [new Axis { MinLimit = 0, TextSize = 11 }];
 
+    private readonly List<LapListItem> _allLaps = [];
     public ObservableCollection<LapListItem> Laps { get; } = [];
 
+    private string _lapFilter = "";
+    public string LapFilter
+    {
+        get => _lapFilter;
+        set { if (_lapFilter == value) return; _lapFilter = value; OnChanged(); ApplyLapFilter(); }
+    }
+
     public ObservableCollection<ISeries> ComparisonSeries { get; } = [];
-    public Axis[] ComparisonXAxes { get; } = [new Axis { Name = "Tur Mesafesi (%)", MinLimit = 0, MaxLimit = 100 }];
-    public Axis[] ComparisonYAxes { get; } = [new Axis { Name = "Hız (km/s)", MinLimit = 0 }];
+    public Axis[] ComparisonXAxes { get; } = [new Axis { MinLimit = 0, MaxLimit = 100 }];
+    public Axis[] ComparisonYAxes { get; } = [new Axis { Name = "Hız (km/s)", MinLimit = 0, MaxLimit = null }];
+
+    public ObservableCollection<ISeries> DeltaSeries { get; } = [];
+    public Axis[] DeltaXAxes { get; } = [new Axis { MinLimit = 0, MaxLimit = 100 }];
+    public Axis[] DeltaYAxes { get; } = [new Axis { Name = "Fark (s)" }];
+
+    public enum Metric { Speed, Throttle, Brake, Rpm, Steering }
+
+    private Metric _metric = Metric.Speed;
+    private LapListItem? _cmpLapA, _cmpLapB;
+    private IReadOnlyList<LapSamplePoint>? _cmpSamplesA, _cmpSamplesB;
+
+    private IReadOnlyList<LapSamplePoint>? _reference;
+    private string _liveDeltaText = "—";
+    public string LiveDeltaText { get => _liveDeltaText; set => SetField(ref _liveDeltaText, value); }
+
+    private bool _liveDeltaAhead;
+    public bool LiveDeltaAhead { get => _liveDeltaAhead; set => SetField(ref _liveDeltaAhead, value); }
 
     private bool _isConnected;
     public bool IsConnected
@@ -89,7 +115,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _bestLapTimeText = "--:--.---";
     public string BestLapTimeText { get => _bestLapTimeText; set => SetField(ref _bestLapTimeText, value); }
 
-    private string _comparisonInfoText = "Karşılaştırmak için listeden iki tur seçin.";
+    private string _comparisonInfoText = "İki tur seçin";
     public string ComparisonInfoText { get => _comparisonInfoText; set => SetField(ref _comparisonInfoText, value); }
 
     public MainViewModel()
@@ -144,6 +170,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         LastLapTimeText = FormatLapTime(snapshot.LapLastTime);
         BestLapTimeText = FormatLapTime(snapshot.LapBestTime);
 
+        UpdateLiveDelta(snapshot);
+
         Push(_throttleValues, snapshot.Throttle * 100);
         Push(_brakeValues, snapshot.Brake * 100);
         Push(_steeringTorqueValues, snapshot.SteeringTorqueNm);
@@ -156,27 +184,124 @@ public sealed class MainViewModel : INotifyPropertyChanged
         while (values.Count > MaxPoints) values.RemoveAt(0);
     }
 
-    public void AddLap(LapListItem lap) => Laps.Insert(0, lap);
+    public void ReloadLaps(IEnumerable<LapListItem> laps)
+    {
+        _allLaps.Clear();
+        _allLaps.AddRange(laps);
+        ApplyLapFilter();
+    }
+
+    private void ApplyLapFilter()
+    {
+        var q = _lapFilter.Trim();
+        Laps.Clear();
+        foreach (var lap in _allLaps)
+        {
+            if (q.Length == 0 ||
+                lap.TrackName.Contains(q, StringComparison.CurrentCultureIgnoreCase) ||
+                lap.CarName.Contains(q, StringComparison.CurrentCultureIgnoreCase))
+            {
+                Laps.Add(lap);
+            }
+        }
+    }
+
+    public void SetReference(IReadOnlyList<LapSamplePoint>? samples)
+    {
+        _reference = samples;
+        if (samples == null)
+        {
+            LiveDeltaText = "—";
+            LiveDeltaAhead = false;
+        }
+    }
+
+    private void UpdateLiveDelta(TelemetrySnapshot snapshot)
+    {
+        if (_reference == null) return;
+        var delta = LapMath.LiveDelta(_reference, snapshot.LapDistPct, snapshot.LapCurrentTime);
+        if (delta == null)
+        {
+            LiveDeltaText = "—";
+            LiveDeltaAhead = false;
+            return;
+        }
+        LiveDeltaText = FormatLapTimeDelta(delta.Value);
+        LiveDeltaAhead = delta.Value <= 0;
+    }
+
+    public void SetMetric(Metric metric)
+    {
+        _metric = metric;
+        RebuildComparison();
+    }
 
     public void LoadComparison(LapListItem lapA, IReadOnlyList<LapSamplePoint> samplesA,
         LapListItem lapB, IReadOnlyList<LapSamplePoint> samplesB)
     {
-        ComparisonSeries.Clear();
-        ComparisonSeries.Add(PointsOf($"Tur {lapA.LapNumber} ({FormatLapTime(lapA.LapTimeSeconds)})", samplesA, ColorBlue));
-        ComparisonSeries.Add(PointsOf($"Tur {lapB.LapNumber} ({FormatLapTime(lapB.LapTimeSeconds)})", samplesB, ColorYellow));
+        _cmpLapA = lapA; _cmpSamplesA = samplesA;
+        _cmpLapB = lapB; _cmpSamplesB = samplesB;
 
         ComparisonInfoText =
             $"{lapA.TrackName} — Tur {lapA.LapNumber}: {FormatLapTime(lapA.LapTimeSeconds)}  |  " +
             $"Tur {lapB.LapNumber}: {FormatLapTime(lapB.LapTimeSeconds)}  |  " +
             $"Fark: {FormatLapTimeDelta(lapA.LapTimeSeconds - lapB.LapTimeSeconds)}";
+
+        RebuildComparison();
+        RebuildDelta();
     }
 
-    private static LineSeries<ObservablePoint> PointsOf(string name, IReadOnlyList<LapSamplePoint> samples, string colorHex)
+    private void RebuildComparison()
+    {
+        if (_cmpLapA == null || _cmpLapB == null || _cmpSamplesA == null || _cmpSamplesB == null) return;
+
+        var (name, selector, scale, min, max) = _metric switch
+        {
+            Metric.Throttle => ("Gaz (%)", (Func<LapSamplePoint, double>)(s => s.Throttle), 100.0, (double?)0, (double?)100),
+            Metric.Brake => ("Fren (%)", s => s.Brake, 100.0, 0, 100),
+            Metric.Rpm => ("Devir", s => s.Rpm, 1.0, 0, null),
+            Metric.Steering => ("Direksiyon (°)", s => s.SteeringAngleDeg, 1.0, null, null),
+            _ => ("Hız (km/s)", s => s.SpeedKph, 1.0, 0, null),
+        };
+
+        ComparisonYAxes[0].Name = name;
+        ComparisonYAxes[0].MinLimit = min;
+        ComparisonYAxes[0].MaxLimit = max;
+
+        ComparisonSeries.Clear();
+        ComparisonSeries.Add(PointsOf($"Tur {_cmpLapA.LapNumber} ({FormatLapTime(_cmpLapA.LapTimeSeconds)})",
+            _cmpSamplesA, selector, scale, ColorBlue));
+        ComparisonSeries.Add(PointsOf($"Tur {_cmpLapB.LapNumber} ({FormatLapTime(_cmpLapB.LapTimeSeconds)})",
+            _cmpSamplesB, selector, scale, ColorYellow));
+    }
+
+    private void RebuildDelta()
+    {
+        DeltaSeries.Clear();
+        if (_cmpSamplesA == null || _cmpSamplesB == null) return;
+
+        var delta = LapMath.ComputeDelta(_cmpSamplesA, _cmpSamplesB);
+        if (delta.Count == 0) return;
+
+        var color = SKColor.Parse(ColorOrange);
+        DeltaSeries.Add(new LineSeries<ObservablePoint>
+        {
+            Values = delta.Select(d => new ObservablePoint(d.Pct, d.DeltaSeconds)).ToList(),
+            Name = "Fark",
+            GeometrySize = 0,
+            LineSmoothness = 0.2,
+            Fill = null,
+            Stroke = new SolidColorPaint(color, 2),
+        });
+    }
+
+    private static LineSeries<ObservablePoint> PointsOf(string name, IReadOnlyList<LapSamplePoint> samples,
+        Func<LapSamplePoint, double> selector, double scale, string colorHex)
     {
         var color = SKColor.Parse(colorHex);
         return new LineSeries<ObservablePoint>
         {
-            Values = samples.Select(s => new ObservablePoint(s.LapDistPct * 100, s.SpeedKph)).ToList(),
+            Values = samples.Select(s => new ObservablePoint(s.LapDistPct * 100, selector(s) * scale)).ToList(),
             Name = name,
             GeometrySize = 0,
             LineSmoothness = 0.2,
@@ -200,10 +325,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    private void OnChanged([CallerMemberName] string? propertyName = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
     private void SetField<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {
         if (EqualityComparer<T>.Default.Equals(field, value)) return;
         field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        OnChanged(propertyName);
     }
 }

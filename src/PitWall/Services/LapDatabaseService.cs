@@ -8,14 +8,17 @@ public sealed class LapDatabaseService
 {
     private readonly string _connectionString;
 
-    public LapDatabaseService()
+    public LapDatabaseService(string? dbPath = null)
     {
-        var dataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PitWall");
-        Directory.CreateDirectory(dataDir);
+        if (dbPath == null)
+        {
+            var dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PitWall");
+            Directory.CreateDirectory(dataDir);
+            dbPath = Path.Combine(dataDir, "pitwall.db");
+        }
 
-        var dbPath = Path.Combine(dataDir, "pitwall.db");
-        _connectionString = $"Data Source={dbPath}";
+        _connectionString = $"Data Source={dbPath};Pooling=False";
 
         EnsureCreated();
     }
@@ -57,6 +60,25 @@ public sealed class LapDatabaseService
             CREATE INDEX IF NOT EXISTS IX_LapSamples_LapId ON LapSamples(LapId);
             """;
         command.ExecuteNonQuery();
+
+        // Faz 2 geçişi: eski veritabanlarında zaman sütunu yok.
+        using var pragma = connection.CreateCommand();
+        pragma.CommandText = "PRAGMA table_info(LapSamples);";
+        var hasElapsed = false;
+        using (var reader = pragma.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                if (reader.GetString(1) == "ElapsedSeconds") hasElapsed = true;
+            }
+        }
+
+        if (!hasElapsed)
+        {
+            using var alter = connection.CreateCommand();
+            alter.CommandText = "ALTER TABLE LapSamples ADD COLUMN ElapsedSeconds REAL NOT NULL DEFAULT 0;";
+            alter.ExecuteNonQuery();
+        }
     }
 
     public int CreateSession(string trackName, string carName)
@@ -103,8 +125,8 @@ public sealed class LapDatabaseService
         {
             sampleCommand.Transaction = transaction;
             sampleCommand.CommandText = """
-                INSERT INTO LapSamples (LapId, LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg)
-                VALUES ($lapId, $lapDistPct, $speedKph, $throttle, $brake, $rpm, $gear, $steeringAngleDeg);
+                INSERT INTO LapSamples (LapId, LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds)
+                VALUES ($lapId, $lapDistPct, $speedKph, $throttle, $brake, $rpm, $gear, $steeringAngleDeg, $elapsed);
                 """;
             var lapIdParam = sampleCommand.Parameters.Add("$lapId", SqliteType.Integer);
             var lapDistPctParam = sampleCommand.Parameters.Add("$lapDistPct", SqliteType.Real);
@@ -114,6 +136,7 @@ public sealed class LapDatabaseService
             var rpmParam = sampleCommand.Parameters.Add("$rpm", SqliteType.Real);
             var gearParam = sampleCommand.Parameters.Add("$gear", SqliteType.Integer);
             var steeringAngleDegParam = sampleCommand.Parameters.Add("$steeringAngleDeg", SqliteType.Real);
+            var elapsedParam = sampleCommand.Parameters.Add("$elapsed", SqliteType.Real);
 
             foreach (var sample in samples)
             {
@@ -125,6 +148,7 @@ public sealed class LapDatabaseService
                 rpmParam.Value = sample.Rpm;
                 gearParam.Value = sample.Gear;
                 steeringAngleDegParam.Value = sample.SteeringAngleDeg;
+                elapsedParam.Value = sample.ElapsedSeconds;
                 sampleCommand.ExecuteNonQuery();
             }
         }
@@ -140,7 +164,11 @@ public sealed class LapDatabaseService
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT l.Id, s.TrackName, s.CarName, l.LapNumber, l.LapTimeSeconds, l.RecordedAtUtc
+            SELECT l.Id, s.TrackName, s.CarName, l.LapNumber, l.LapTimeSeconds, l.RecordedAtUtc,
+                   l.LapTimeSeconds = (
+                       SELECT MIN(l2.LapTimeSeconds) FROM Laps l2
+                       JOIN Sessions s2 ON s2.Id = l2.SessionId
+                       WHERE s2.TrackName = s.TrackName AND s2.CarName = s.CarName) AS IsBest
             FROM Laps l
             JOIN Sessions s ON s.Id = l.SessionId
             ORDER BY l.RecordedAtUtc DESC;
@@ -156,7 +184,9 @@ public sealed class LapDatabaseService
                 CarName: reader.GetString(2),
                 LapNumber: reader.GetInt32(3),
                 LapTimeSeconds: reader.GetDouble(4),
-                RecordedAtUtc: DateTime.Parse(reader.GetString(5)).ToUniversalTime()));
+                RecordedAtUtc: DateTime.Parse(reader.GetString(5), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                IsBest: reader.GetInt32(6) == 1));
         }
         return results;
     }
@@ -168,7 +198,7 @@ public sealed class LapDatabaseService
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg
+            SELECT LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds
             FROM LapSamples
             WHERE LapId = $lapId
             ORDER BY LapDistPct ASC;
@@ -186,8 +216,48 @@ public sealed class LapDatabaseService
                 Brake: reader.GetDouble(3),
                 Rpm: reader.GetDouble(4),
                 Gear: reader.GetInt32(5),
-                SteeringAngleDeg: reader.GetDouble(6)));
+                SteeringAngleDeg: reader.GetDouble(6),
+                ElapsedSeconds: reader.GetDouble(7)));
         }
         return results;
+    }
+
+    public void DeleteLap(int lapId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            DELETE FROM LapSamples WHERE LapId = $lapId;
+            DELETE FROM Laps WHERE Id = $lapId;
+            """;
+        command.Parameters.AddWithValue("$lapId", lapId);
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    /// <summary>Aynı pist+araçtaki en hızlı turun örnekleri; yoksa null.</summary>
+    public List<LapSamplePoint>? GetBestLapSamples(string trackName, string carName)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT l.Id FROM Laps l
+            JOIN Sessions s ON s.Id = l.SessionId
+            WHERE s.TrackName = $track AND s.CarName = $car
+              AND EXISTS (SELECT 1 FROM LapSamples ls WHERE ls.LapId = l.Id AND ls.ElapsedSeconds > 0)
+            ORDER BY l.LapTimeSeconds ASC
+            LIMIT 1;
+            """;
+        command.Parameters.AddWithValue("$track", trackName);
+        command.Parameters.AddWithValue("$car", carName);
+
+        var id = command.ExecuteScalar();
+        return id == null ? null : GetLapSamples(Convert.ToInt32((long)id));
     }
 }

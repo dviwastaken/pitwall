@@ -6,8 +6,10 @@ iRacing için gerçek zamanlı telemetri paneli ve tur karşılaştırma aracı.
 
 - iRacing simülatörünün paylaşımlı bellek (shared memory) arayüzünden canlı telemetri okur — Hız, RPM, vites, gaz/fren, direksiyon torku (FFB), tur zamanları, yakıt.
 - Canlı grafiklerle gaz/fren, direksiyon torku ve hızı zaman içinde gösterir.
-- Tamamlanan her turu SQLite veritabanına kaydeder (tur mesafesine göre örneklenmiş hız/gaz/fren/RPM verisiyle birlikte).
-- Kayıtlı iki turu seçip hız-mesafe grafiği üzerinde karşılaştırma yapar.
+- Yalnızca eksiksiz, temiz turları SQLite veritabanına kaydeder (kısmi, pit'li, boşluklu turlar atlanır). Her örnek tur mesafesi ve geçen süre içerir.
+- Kayıtlı iki turu seçip hız, gaz, fren, RPM veya direksiyon grafiğinde karşılaştırır; ayrıca tur boyunca delta (saniye farkı) grafiği çizer.
+- Canlı sekmede, aynı pist+araçtaki en iyi kayıtlı tura göre anlık delta gösterir.
+- Tur listesinde en iyi tur ★ ile işaretlenir; filtreleme, CSV dışa aktarma ve silme vardır.
 
 > **Not:** iRacing, rFactor/ACC gibi UDP telemetri yayını yapmaz — verilerini bir memory-mapped file üzerinden sunar. Bu yüzden UDP soket yerine [IRSDKSharper](https://github.com/mherbold/IRSDKSharper) kütüphanesi kullanılıyor.
 
@@ -37,6 +39,23 @@ Turlar `%LOCALAPPDATA%\PitWall\pitwall.db` (SQLite) içinde saklanır — `Sessi
 - LiveChartsCore.SkiaSharpView.WPF — canlı grafikler
 - Microsoft.Data.Sqlite — tur kayıtları
 
+## Test
+
+```bash
+dotnet test tests/PitWall.Tests
+```
+
+LapMath, LapRecorder ve LapDatabaseService için 21 birim test (sim gerekmez).
+
 ## Durum
 
-Faz 1: canlı gösterge paneli + tur kaydı + iki tur karşılaştırma tamamlandı. Bu geliştirme ortamında iRacing kurulu olmadığı için canlı sim bağlantısı test edilemedi — uygulama "bağlı değil" durumuyla hatasız açılıp kapanıyor; gerçek sim ile ilk bağlantıda küçük düzeltmeler gerekebilir.
+Fazlar (varsayım: repoda yol haritası yoktu, bu liste sonradan tanımlandı):
+
+- Faz 0 — iskelet, tema
+- Faz 1 — canlı panel, tur kaydı, iki tur karşılaştırma
+- Faz 2 — tur doğrulama, geçen süre kaydı, eski veritabanı göçü
+- Faz 3 — delta grafiği, canlı delta, metrik seçimi
+- Faz 4 — tur yönetimi: filtre, ★ en iyi, CSV, silme
+- Faz 5 — birim testler, dokümantasyon
+
+iRacing bu ortamda kurulu olmadığından canlı sim bağlantısı ve arayüzün görsel doğrulaması yapılmadı; ilk gerçek bağlantıda küçük düzeltmeler gerekebilir.

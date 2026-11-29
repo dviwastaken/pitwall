@@ -70,7 +70,8 @@ public sealed class TelemetryService : IDisposable
             LatAccelG: SafeGetFloat(data, "LatAccel") / 9.80665,
             LongAccelG: SafeGetFloat(data, "LongAccel") / 9.80665,
             IsOnTrack: SafeGetBool(data, "IsOnTrack"),
-            SessionTime: SafeGetDouble(data, "SessionTime"));
+            SessionTime: SafeGetDouble(data, "SessionTime"),
+            OnPitRoad: SafeGetBool(data, "OnPitRoad"));
 
         SnapshotReceived?.Invoke(snapshot);
     }

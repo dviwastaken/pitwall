@@ -137,6 +137,44 @@
                 </Trigger>
             </Style.Triggers>
         </Style>
+        <Style x:Key="MetricPill" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C3C2B7"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Pill" Background="#1B1B1A" CornerRadius="12" Padding="12,4">
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="#2C2C2A"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="#22344D"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="BestRowStyle" TargetType="DataGridRow">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBest}" Value="True">
+                    <Setter Property="Foreground" Value="#199E70"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LiveDeltaValue" TargetType="TextBlock" BasedOn="{StaticResource CardValue}">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="#E66767"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LiveDeltaAhead}" Value="True">
+                    <Setter Property="Foreground" Value="#199E70"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="Background" Value="#161615"/>
             <Setter Property="CornerRadius" Value="6"/>
@@ -230,6 +268,12 @@
                                     <TextBlock Text="{Binding BestLapTimeText}" Style="{StaticResource CardValue}" FontSize="20" Foreground="#199E70"/>
                                 </StackPanel>
                             </Border>
+                            <Border Style="{StaticResource CardBorder}" Width="130">
+                                <StackPanel>
+                                    <TextBlock Text="DELTA" Style="{StaticResource CardLabel}"/>
+                                    <TextBlock Text="{Binding LiveDeltaText}" Style="{StaticResource LiveDeltaValue}"/>
+                                </StackPanel>
+                            </Border>
                         </WrapPanel>
 
                         <Border Style="{StaticResource ChartPanel}" Height="180">
@@ -267,17 +311,27 @@
                     </Grid.ColumnDefinitions>
 
                     <DockPanel Grid.Column="0" Margin="0,0,12,0">
-                        <TextBlock DockPanel.Dock="Top" Text="Kayıtlı turlar (Ctrl+tık ile 2 tur seçin)" Style="{StaticResource CardLabel}" Margin="0,0,0,6"/>
-                        <Button DockPanel.Dock="Bottom" x:Name="CompareButton" Content="Karşılaştır" Margin="0,10,0,0"
-                                Padding="10,6" Background="#3987E5" Foreground="White" BorderThickness="0"
-                                Click="CompareButton_OnClick"/>
+                        <TextBox DockPanel.Dock="Top" Text="{Binding LapFilter, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="#161615" Foreground="White" CaretBrush="White" BorderBrush="#2C2C2A"
+                                 Padding="8,6" Margin="0,0,0,8" ToolTip="Pist / araç ara"/>
+                        <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="0,10,0,0">
+                            <Button x:Name="CompareButton" Content="Karşılaştır" Margin="0,0,6,0"
+                                    Padding="10,6" Background="#3987E5" Foreground="White" BorderThickness="0"
+                                    Click="CompareButton_OnClick"/>
+                            <Button Content="CSV" Margin="0,0,6,0" Padding="10,6" Background="#2C2C2A"
+                                    Foreground="White" BorderThickness="0" Click="ExportButton_OnClick"/>
+                            <Button Content="Sil" Padding="10,6" Background="#4A2323"
+                                    Foreground="White" BorderThickness="0" Click="DeleteButton_OnClick"/>
+                        </UniformGrid>
                         <DataGrid x:Name="LapsDataGrid" ItemsSource="{Binding Laps}" AutoGenerateColumns="False"
                                   SelectionMode="Extended" IsReadOnly="True" Background="#161615" Foreground="White"
                                   RowBackground="#161615" AlternatingRowBackground="#1B1B1A" BorderThickness="0"
                                   GridLinesVisibility="None" HeadersVisibility="Column" RowHeaderWidth="0"
+                                  RowStyle="{StaticResource BestRowStyle}"
                                   ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}"
                                   CellStyle="{StaticResource DarkCellStyle}">
                             <DataGrid.Columns>
+                                <DataGridTextColumn Header="" Binding="{Binding BestMark}" Width="24"/>
                                 <DataGridTextColumn Header="Tur" Binding="{Binding LapNumber}" Width="45"/>
                                 <DataGridTextColumn Header="Pist" Binding="{Binding TrackName}" Width="*"/>
                                 <DataGridTextColumn Header="Süre" Binding="{Binding LapTimeSeconds, StringFormat={}{0:F3}}" Width="70"/>
@@ -285,14 +339,36 @@
                         </DataGrid>
                     </DockPanel>
 
-                    <DockPanel Grid.Column="1">
-                        <TextBlock DockPanel.Dock="Top" Text="{Binding ComparisonInfoText}"
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="2*"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="{Binding ComparisonInfoText}"
                                    Style="{StaticResource CardLabel}" Margin="0,0,0,8" TextWrapping="Wrap"/>
-                        <Border Style="{StaticResource ChartPanel}">
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <RadioButton Content="Hız" Tag="Speed" IsChecked="True" GroupName="Metric"
+                                         Style="{StaticResource MetricPill}" Checked="Metric_OnChecked"/>
+                            <RadioButton Content="Gaz" Tag="Throttle" GroupName="Metric"
+                                         Style="{StaticResource MetricPill}" Checked="Metric_OnChecked"/>
+                            <RadioButton Content="Fren" Tag="Brake" GroupName="Metric"
+                                         Style="{StaticResource MetricPill}" Checked="Metric_OnChecked"/>
+                            <RadioButton Content="Devir" Tag="Rpm" GroupName="Metric"
+                                         Style="{StaticResource MetricPill}" Checked="Metric_OnChecked"/>
+                            <RadioButton Content="Direksiyon" Tag="Steering" GroupName="Metric"
+                                         Style="{StaticResource MetricPill}" Checked="Metric_OnChecked"/>
+                        </StackPanel>
+                        <Border Grid.Row="2" Style="{StaticResource ChartPanel}">
                             <lvc:CartesianChart Series="{Binding ComparisonSeries}" XAxes="{Binding ComparisonXAxes}" YAxes="{Binding ComparisonYAxes}"
                                                  Background="Transparent"/>
                         </Border>
-                    </DockPanel>
+                        <Border Grid.Row="3" Style="{StaticResource ChartPanel}" Margin="0">
+                            <lvc:CartesianChart Series="{Binding DeltaSeries}" XAxes="{Binding DeltaXAxes}" YAxes="{Binding DeltaYAxes}"
+                                                 Background="Transparent"/>
+                        </Border>
+                    </Grid>
                 </Grid>
             </TabItem>
         </TabControl>

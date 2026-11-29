@@ -7,7 +7,8 @@ public sealed record LapSamplePoint(
     double Brake,
     double Rpm,
     int Gear,
-    double SteeringAngleDeg);
+    double SteeringAngleDeg,
+    double ElapsedSeconds = 0);
 
 public sealed record LapListItem(
     int LapId,
@@ -15,4 +16,8 @@ public sealed record LapListItem(
     string CarName,
     int LapNumber,
     double LapTimeSeconds,
-    DateTime RecordedAtUtc);
+    DateTime RecordedAtUtc,
+    bool IsBest = false)
+{
+    public string BestMark => IsBest ? "★" : "";
+}

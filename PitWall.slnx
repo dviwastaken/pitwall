@@ -1,5 +1,9 @@
-<Solution>
+﻿<Solution>
   <Folder Name="/src/">
     <Project Path="src/PitWall/PitWall.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PitWall.Tests/PitWall.Tests.csproj" />
+  </Folder>
 </Solution>
+
