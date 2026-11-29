@@ -166,15 +166,6 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
-        <Style x:Key="LiveDeltaValue" TargetType="TextBlock" BasedOn="{StaticResource CardValue}">
-            <Setter Property="FontSize" Value="20"/>
-            <Setter Property="Foreground" Value="#E66767"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding LiveDeltaAhead}" Value="True">
-                    <Setter Property="Foreground" Value="#199E70"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
         <Style x:Key="CardBorder" TargetType="Border">
             <Setter Property="Background" Value="#161615"/>
             <Setter Property="CornerRadius" Value="6"/>
@@ -189,6 +180,15 @@
             <Setter Property="FontSize" Value="24"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
+        </Style>
+        <Style x:Key="LiveDeltaValue" TargetType="TextBlock" BasedOn="{StaticResource CardValue}">
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="#E66767"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LiveDeltaAhead}" Value="True">
+                    <Setter Property="Foreground" Value="#199E70"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
         <Style x:Key="ChartPanel" TargetType="Border">
             <Setter Property="Background" Value="#161615"/>
