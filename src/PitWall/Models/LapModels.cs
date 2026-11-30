@@ -8,7 +8,12 @@ public sealed record LapSamplePoint(
     double Rpm,
     int Gear,
     double SteeringAngleDeg,
-    double ElapsedSeconds = 0);
+    double ElapsedSeconds = 0,
+    double Lat = 0,
+    double Lon = 0)
+{
+    public bool HasPosition => Lat != 0 || Lon != 0;
+}
 
 public sealed record LapListItem(
     int LapId,

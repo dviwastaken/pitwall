@@ -232,6 +232,7 @@ public class LapDatabaseTests
 
         Assert.Equal(2, samples.Count);
         Assert.False(LapMath.HasTiming(samples));
+        Assert.False(samples[0].HasPosition);
         Assert.Single(db.GetLaps());
     }
 }

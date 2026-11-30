@@ -20,6 +20,8 @@ public sealed record TelemetrySnapshot(
     double LongAccelG,
     bool IsOnTrack,
     double SessionTime,
-    bool OnPitRoad = false);
+    bool OnPitRoad = false,
+    double Lat = 0,
+    double Lon = 0);
 
 public sealed record SessionSummary(string TrackName, string CarName);

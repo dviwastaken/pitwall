@@ -10,6 +10,8 @@ iRacing için gerçek zamanlı telemetri paneli ve tur karşılaştırma aracı.
 - Kayıtlı iki turu seçip hız, gaz, fren, RPM veya direksiyon grafiğinde karşılaştırır; ayrıca tur boyunca delta (saniye farkı) grafiği çizer.
 - Canlı sekmede, aynı pist+araçtaki en iyi kayıtlı tura göre anlık delta gösterir.
 - Tur listesinde en iyi tur ★ ile işaretlenir; filtreleme, CSV dışa aktarma ve silme vardır.
+- En iyi turdan viraj tespit eder; her viraj için fren ve gaz noktasını (tur %) listeler, canlı olarak "V3 · FREN / GAZ" önerisi verir.
+- "Sürüş Çizgisi" sekmesi: pist çizgisini gaz (yeşil), kısmi gaz (mavi), fren (kırmızı) ve rölanti (gri) renkleriyle çizer; canlı tur, en iyi tur veya seçili tur gösterilir. Konum, iRacing `Lat`/`Lon` değişkenlerinden kaydedilir (eski turlarda yok).
 
 > **Not:** iRacing, rFactor/ACC gibi UDP telemetri yayını yapmaz — verilerini bir memory-mapped file üzerinden sunar. Bu yüzden UDP soket yerine [IRSDKSharper](https://github.com/mherbold/IRSDKSharper) kütüphanesi kullanılıyor.
 

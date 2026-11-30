@@ -91,7 +91,9 @@ public sealed class LapRecorder
             snapshot.Rpm,
             snapshot.Gear,
             snapshot.SteeringAngleDeg,
-            snapshot.LapCurrentTime));
+            snapshot.LapCurrentTime,
+            snapshot.Lat,
+            snapshot.Lon));
     }
 
     private void FlushCompletedLap(double lapTimeSeconds)

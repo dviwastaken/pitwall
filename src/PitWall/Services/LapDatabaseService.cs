@@ -79,6 +79,26 @@ public sealed class LapDatabaseService
             alter.CommandText = "ALTER TABLE LapSamples ADD COLUMN ElapsedSeconds REAL NOT NULL DEFAULT 0;";
             alter.ExecuteNonQuery();
         }
+
+        // Sürüş çizgisi geçişi: konum sütunları.
+        foreach (var col in new[] { "Lat", "Lon" })
+        {
+            using var check = connection.CreateCommand();
+            check.CommandText = "PRAGMA table_info(LapSamples);";
+            var has = false;
+            using (var r = check.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    if (r.GetString(1) == col) has = true;
+                }
+            }
+
+            if (has) continue;
+            using var add = connection.CreateCommand();
+            add.CommandText = $"ALTER TABLE LapSamples ADD COLUMN {col} REAL NOT NULL DEFAULT 0;";
+            add.ExecuteNonQuery();
+        }
     }
 
     public int CreateSession(string trackName, string carName)
@@ -125,8 +145,8 @@ public sealed class LapDatabaseService
         {
             sampleCommand.Transaction = transaction;
             sampleCommand.CommandText = """
-                INSERT INTO LapSamples (LapId, LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds)
-                VALUES ($lapId, $lapDistPct, $speedKph, $throttle, $brake, $rpm, $gear, $steeringAngleDeg, $elapsed);
+                INSERT INTO LapSamples (LapId, LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds, Lat, Lon)
+                VALUES ($lapId, $lapDistPct, $speedKph, $throttle, $brake, $rpm, $gear, $steeringAngleDeg, $elapsed, $lat, $lon);
                 """;
             var lapIdParam = sampleCommand.Parameters.Add("$lapId", SqliteType.Integer);
             var lapDistPctParam = sampleCommand.Parameters.Add("$lapDistPct", SqliteType.Real);
@@ -137,6 +157,8 @@ public sealed class LapDatabaseService
             var gearParam = sampleCommand.Parameters.Add("$gear", SqliteType.Integer);
             var steeringAngleDegParam = sampleCommand.Parameters.Add("$steeringAngleDeg", SqliteType.Real);
             var elapsedParam = sampleCommand.Parameters.Add("$elapsed", SqliteType.Real);
+            var latParam = sampleCommand.Parameters.Add("$lat", SqliteType.Real);
+            var lonParam = sampleCommand.Parameters.Add("$lon", SqliteType.Real);
 
             foreach (var sample in samples)
             {
@@ -149,6 +171,8 @@ public sealed class LapDatabaseService
                 gearParam.Value = sample.Gear;
                 steeringAngleDegParam.Value = sample.SteeringAngleDeg;
                 elapsedParam.Value = sample.ElapsedSeconds;
+                latParam.Value = sample.Lat;
+                lonParam.Value = sample.Lon;
                 sampleCommand.ExecuteNonQuery();
             }
         }
@@ -198,7 +222,7 @@ public sealed class LapDatabaseService
 
         using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds
+            SELECT LapDistPct, SpeedKph, Throttle, Brake, Rpm, Gear, SteeringAngleDeg, ElapsedSeconds, Lat, Lon
             FROM LapSamples
             WHERE LapId = $lapId
             ORDER BY LapDistPct ASC;
@@ -217,7 +241,9 @@ public sealed class LapDatabaseService
                 Rpm: reader.GetDouble(4),
                 Gear: reader.GetInt32(5),
                 SteeringAngleDeg: reader.GetDouble(6),
-                ElapsedSeconds: reader.GetDouble(7)));
+                ElapsedSeconds: reader.GetDouble(7),
+                Lat: reader.GetDouble(8),
+                Lon: reader.GetDouble(9)));
         }
         return results;
     }

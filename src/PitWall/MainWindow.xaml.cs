@@ -14,6 +14,8 @@ public partial class MainWindow : Window
 {
     private static readonly SolidColorBrush ConnectedBrush = new(Color.FromRgb(0x19, 0x9E, 0x70));
     private static readonly SolidColorBrush DisconnectedBrush = new(Color.FromRgb(0xE6, 0x67, 0x67));
+    private static readonly SolidColorBrush HintBrakeBrush = DisconnectedBrush;
+    private static readonly SolidColorBrush HintIdleBrush = new(Color.FromRgb(0xC3, 0xC2, 0xB7));
 
     private readonly MainViewModel _viewModel = new();
     private readonly LapDatabaseService _database = new();
@@ -21,6 +23,15 @@ public partial class MainWindow : Window
     private readonly LapRecorder _lapRecorder;
 
     private SessionSummary? _session;
+
+    private enum LineSource { Live, Best, Selected }
+
+    private LineSource _lineSource = LineSource.Live;
+    private List<Corner> _corners = [];
+    private List<LapSamplePoint> _bestSamples = [];
+    private List<LapSamplePoint> _selectedSamples = [];
+    private readonly List<LapSamplePoint> _liveLap = [];
+    private int _liveLapNumber = -1;
 
     public MainWindow()
     {
@@ -56,7 +67,11 @@ public partial class MainWindow : Window
         _telemetry.SnapshotReceived += snapshot =>
         {
             _lapRecorder.OnSnapshot(snapshot);
-            Dispatcher.BeginInvoke(() => _viewModel.UpdateSnapshot(snapshot));
+            Dispatcher.BeginInvoke(() =>
+            {
+                _viewModel.UpdateSnapshot(snapshot);
+                UpdateLive(snapshot);
+            });
         };
 
         _lapRecorder.LapSaved += _ => Dispatcher.BeginInvoke(() =>
@@ -70,13 +85,73 @@ public partial class MainWindow : Window
 
     private void RefreshReference()
     {
-        if (_session == null)
+        var best = _session == null ? null : _database.GetBestLapSamples(_session.TrackName, _session.CarName);
+        _viewModel.SetReference(best);
+
+        _bestSamples = best ?? [];
+        _corners = CornerAnalysis.Detect(_bestSamples);
+        CornersDataGrid.ItemsSource = _corners;
+        ShowLine();
+    }
+
+    private void UpdateLive(TelemetrySnapshot s)
+    {
+        if (s.Lap != _liveLapNumber)
         {
-            _viewModel.SetReference(null);
+            _liveLapNumber = s.Lap;
+            _liveLap.Clear();
+        }
+
+        if (s.IsOnTrack && (_liveLap.Count == 0 || Math.Abs(s.LapDistPct - _liveLap[^1].LapDistPct) >= 0.001))
+        {
+            _liveLap.Add(new LapSamplePoint(s.LapDistPct, s.SpeedKph, s.Throttle, s.Brake, s.Rpm, s.Gear,
+                s.SteeringAngleDeg, s.LapCurrentTime, s.Lat, s.Lon));
+        }
+
+        LineView.SetCar(s.Lat, s.Lon);
+        if (_lineSource == LineSource.Live) ShowLine();
+
+        var hint = CornerAnalysis.NextHint(_corners, s.LapDistPct);
+        if (hint == null)
+        {
+            CornerHintText.Text = "—";
+            CornerHintText.Foreground = HintIdleBrush;
             return;
         }
 
-        _viewModel.SetReference(_database.GetBestLapSamples(_session.TrackName, _session.CarName));
+        var (corner, phase) = hint.Value;
+        (CornerHintText.Text, CornerHintText.Foreground) = phase switch
+        {
+            CornerPhase.Brake => ($"{corner.Label} · FREN", HintBrakeBrush),
+            CornerPhase.Throttle => ($"{corner.Label} · GAZ", ConnectedBrush),
+            _ => (corner.Label, HintIdleBrush),
+        };
+    }
+
+    private void ShowLine()
+    {
+        var source = _lineSource switch
+        {
+            LineSource.Best => _bestSamples,
+            LineSource.Selected => _selectedSamples,
+            _ => _liveLap,
+        };
+
+        LineView.SetLine(source, _corners);
+        LineEmptyText.Visibility = LineView.HasLine ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void LineSource_OnChecked(object sender, RoutedEventArgs e)
+    {
+        // InitializeComponent sırasında, öğeler hazır olmadan tetiklenebilir.
+        if (LineView == null || sender is not RadioButton { Tag: string tag }) return;
+        if (!Enum.TryParse(tag, out _lineSource)) return;
+
+        if (_lineSource == LineSource.Selected)
+        {
+            _selectedSamples = LapsDataGrid.SelectedItem is LapListItem lap ? _database.GetLapSamples(lap.LapId) : [];
+        }
+        ShowLine();
     }
 
     private void CompareButton_OnClick(object sender, RoutedEventArgs e)
