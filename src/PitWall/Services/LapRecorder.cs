@@ -8,7 +8,7 @@ namespace PitWall.Services;
 /// </summary>
 public sealed class LapRecorder
 {
-    private const double MinLapDistPctStep = 0.001;
+    private const double MinLapDistPctStep = 0.0005;
     private const double MaxLapStartPct = 0.03;
     private const double MinLapEndPct = 0.97;
     private const double MaxSampleGapPct = 0.1;

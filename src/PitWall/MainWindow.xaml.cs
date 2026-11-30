@@ -102,7 +102,7 @@ public partial class MainWindow : Window
             _liveLap.Clear();
         }
 
-        if (s.IsOnTrack && (_liveLap.Count == 0 || Math.Abs(s.LapDistPct - _liveLap[^1].LapDistPct) >= 0.001))
+        if (s.IsOnTrack && (_liveLap.Count == 0 || Math.Abs(s.LapDistPct - _liveLap[^1].LapDistPct) >= 0.0005))
         {
             _liveLap.Add(new LapSamplePoint(s.LapDistPct, s.SpeedKph, s.Throttle, s.Brake, s.Rpm, s.Gear,
                 s.SteeringAngleDeg, s.LapCurrentTime, s.Lat, s.Lon));

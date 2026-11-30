@@ -18,8 +18,8 @@ public sealed class TelemetryService : IDisposable
     {
         _sdk = new IRacingSdk
         {
-            // ~20Hz UI updates instead of the raw 60Hz sim rate
-            UpdateInterval = 3,
+            // Tam 60Hz sim hızı
+            UpdateInterval = 1,
         };
 
         _sdk.OnConnected += () => Connected?.Invoke();
