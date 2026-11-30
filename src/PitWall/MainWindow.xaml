@@ -402,10 +402,31 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <Border Grid.Row="0" Style="{StaticResource CardBorder}" Margin="0,0,0,8">
-                            <TextBlock x:Name="CornerHintText" Text="—" FontSize="28" FontWeight="Bold"
-                                       Foreground="#C3C2B7" HorizontalAlignment="Center"/>
-                        </Border>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Style="{StaticResource CardBorder}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="▲ Önde" Style="{StaticResource CardLabel}"/>
+                                    <TextBlock x:Name="AheadGapText" Text="—" Style="{StaticResource CardValue}"/>
+                                    <TextBlock x:Name="AheadNameText" Foreground="#C3C2B7" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+                                <TextBlock x:Name="CornerHintText" Text="—" FontSize="28" FontWeight="Bold"
+                                           Foreground="#C3C2B7" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource CardBorder}" Margin="8,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="▼ Arkada" Style="{StaticResource CardLabel}"/>
+                                    <TextBlock x:Name="BehindGapText" Text="—" Style="{StaticResource CardValue}"/>
+                                    <TextBlock x:Name="BehindNameText" Foreground="#C3C2B7" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
 
                         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
                             <RadioButton Content="Canlı" Tag="Live" IsChecked="True" GroupName="LineSource"
@@ -435,6 +456,35 @@
                         </Border>
                     </Grid>
                 </Grid>
+            </TabItem>
+
+            <TabItem Header="Sıralama">
+                <DataGrid x:Name="StandingsDataGrid" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,12,0,0"
+                          Background="#161615" Foreground="White" RowBackground="#161615" AlternatingRowBackground="#1B1B1A"
+                          BorderThickness="0" GridLinesVisibility="None" HeadersVisibility="Column" RowHeaderWidth="0"
+                          ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}" CellStyle="{StaticResource DarkCellStyle}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPlayer}" Value="True">
+                                    <Setter Property="Background" Value="#26325A"/>
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding OnPitRoad}" Value="True">
+                                    <Setter Property="Foreground" Value="#E5A939"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGrid.RowStyle>
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="P" Binding="{Binding PosText}" Width="44"/>
+                        <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="50"/>
+                        <DataGridTextColumn Header="Sürücü" Binding="{Binding Name}" Width="*"/>
+                        <DataGridTextColumn Header="Sınıf" Binding="{Binding ClassName}" Width="80"/>
+                        <DataGridTextColumn Header="Fark" Binding="{Binding GapText}" Width="70"/>
+                        <DataGridTextColumn Header="Son tur" Binding="{Binding LastText}" Width="90"/>
+                        <DataGridTextColumn Header="" Binding="{Binding PitText}" Width="50"/>
+                    </DataGrid.Columns>
+                </DataGrid>
             </TabItem>
         </TabControl>
     </DockPanel>

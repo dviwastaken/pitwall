@@ -12,6 +12,7 @@ iRacing için gerçek zamanlı telemetri paneli ve tur karşılaştırma aracı.
 - Tur listesinde en iyi tur ★ ile işaretlenir; filtreleme, CSV dışa aktarma ve silme vardır.
 - En iyi turdan viraj tespit eder; her viraj için fren ve gaz noktasını (tur %) listeler, canlı olarak "V3 · FREN / GAZ" önerisi verir.
 - "Sürüş Çizgisi" sekmesi: pist çizgisini gaz (yeşil), kısmi gaz (mavi), fren (kırmızı) ve rölanti (gri) renkleriyle çizer; canlı tur, en iyi tur veya seçili tur gösterilir. Konum, iRacing `Lat`/`Lon` değişkenlerinden kaydedilir (eski turlarda yok).
+- Rakipler: iRacing `CarIdx...` dizilerinden tüm araçlar okunur. Sürüş çizgisinde sınıf renginde numaralı noktalarla (pitte amber) gösterilir; "Sıralama" sekmesi pozisyon, fark, son tur ve PIT bilgisini verir; önündeki/arkandaki araca yaklaşık saniye farkı kartlarda görünür. Rakiplerin koordinatı yoktur, yalnızca tur yüzdesi vardır, bu yüzden senin çizgin üzerine yerleştirilirler. Fark = göreli tur % × en iyi tur süresi (tahmin).
 
 > **Not:** iRacing, rFactor/ACC gibi UDP telemetri yayını yapmaz — verilerini bir memory-mapped file üzerinden sunar. Bu yüzden UDP soket yerine [IRSDKSharper](https://github.com/mherbold/IRSDKSharper) kütüphanesi kullanılıyor.
 
@@ -47,7 +48,7 @@ Turlar `%LOCALAPPDATA%\PitWall\pitwall.db` (SQLite) içinde saklanır — `Sessi
 dotnet test tests/PitWall.Tests
 ```
 
-LapMath, LapRecorder ve LapDatabaseService için 21 birim test (sim gerekmez).
+LapMath, LapRecorder ve LapDatabaseService için 44 birim test (sim gerekmez).
 
 ## Durum
 

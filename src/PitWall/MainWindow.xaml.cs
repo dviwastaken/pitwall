@@ -32,10 +32,13 @@ public partial class MainWindow : Window
     private List<LapSamplePoint> _selectedSamples = [];
     private readonly List<LapSamplePoint> _liveLap = [];
     private int _liveLapNumber = -1;
+    private readonly System.Collections.ObjectModel.ObservableCollection<StandingRow> _standings = [];
+    private int _carUpdates;
 
     public MainWindow()
     {
         InitializeComponent();
+        StandingsDataGrid.ItemsSource = _standings;
         DataContext = _viewModel;
 
         _lapRecorder = new LapRecorder(_database);
@@ -108,6 +111,7 @@ public partial class MainWindow : Window
                 s.SteeringAngleDeg, s.LapCurrentTime, s.Lat, s.Lon));
         }
 
+        if (s.Cars != null) UpdateCars(s);
         LineView.SetCar(s.Lat, s.Lon);
         if (_lineSource == LineSource.Live) ShowLine();
 
@@ -126,6 +130,35 @@ public partial class MainWindow : Window
             CornerPhase.Throttle => ($"{corner.Label} · GAZ", ConnectedBrush),
             _ => (corner.Label, HintIdleBrush),
         };
+    }
+
+    private void UpdateCars(TelemetrySnapshot s)
+    {
+        var cars = s.Cars!;
+        var refLap = s.LapBestTime > 0 ? s.LapBestTime : s.LapLastTime;
+
+        LineView.SetCars(cars);
+
+        var (ahead, behind) = Standings.Neighbours(cars, s.LapDistPct, refLap);
+        ShowNeighbour(AheadGapText, AheadNameText, ahead, refLap);
+        ShowNeighbour(BehindGapText, BehindNameText, behind, refLap);
+
+        // Tablo ~4 Hz: yerinde güncellenir, kaydırma konumu korunur.
+        if (_carUpdates++ % 5 != 0) return;
+        var rows = Standings.Rows(cars, refLap);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (i < _standings.Count) _standings[i] = rows[i];
+            else _standings.Add(rows[i]);
+        }
+        while (_standings.Count > rows.Count) _standings.RemoveAt(_standings.Count - 1);
+    }
+
+    private static void ShowNeighbour(TextBlock gap, TextBlock name, Neighbour? n, double refLap)
+    {
+        if (n == null) { gap.Text = "—"; name.Text = ""; return; }
+        gap.Text = refLap > 0 ? Standings.FormatGap(n.GapSeconds) : "—";
+        name.Text = $"#{n.Car.Number} {n.Car.Name}";
     }
 
     private void ShowLine()

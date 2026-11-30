@@ -6,6 +6,10 @@ namespace PitWall.Services;
 public sealed class TelemetryService : IDisposable
 {
     private readonly IRacingSdk _sdk;
+    private volatile List<DriverEntry> _drivers = [];
+    private int _tick;
+
+    private sealed record DriverEntry(int CarIdx, string Number, string Name, string ClassName, int ClassColor, bool IsPlayer);
 
     public event Action? Connected;
     public event Action? Disconnected;
@@ -44,7 +48,22 @@ public sealed class TelemetryService : IDisposable
         var driver = sessionInfo.DriverInfo?.Drivers?.Find(d => d.CarIdx == driverCarIdx);
         if (driver?.CarScreenName != null) carName = driver.CarScreenName;
 
+        _drivers = (sessionInfo.DriverInfo?.Drivers ?? [])
+            .Where(d => d.CarIsPaceCar == 0 && d.IsSpectator == 0)
+            .Select(d => new DriverEntry(d.CarIdx, d.CarNumber ?? "", d.UserName ?? "", d.CarClassShortName ?? "",
+                ParseColor(d.CarClassColor), d.CarIdx == driverCarIdx))
+            .ToList();
+
         SessionInfoReceived?.Invoke(new SessionSummary(trackName, carName));
+    }
+
+    /// <summary>"0xFFDA59" gibi sınıf rengini RGB int'e çevirir; olmazsa gri.</summary>
+    public static int ParseColor(string? hex)
+    {
+        var t = (hex ?? "").Trim();
+        if (t.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) t = t[2..];
+        else if (t.StartsWith('#')) t = t[1..];
+        return int.TryParse(t, System.Globalization.NumberStyles.HexNumber, null, out var v) ? v & 0xFFFFFF : 0x9A9A94;
     }
 
     private void HandleTelemetryData()
@@ -73,9 +92,36 @@ public sealed class TelemetryService : IDisposable
             SessionTime: SafeGetDouble(data, "SessionTime"),
             OnPitRoad: SafeGetBool(data, "OnPitRoad"),
             Lat: SafeGetDouble(data, "Lat"),
-            Lon: SafeGetDouble(data, "Lon"));
+            Lon: SafeGetDouble(data, "Lon"),
+            Cars: (_tick++ % 3 == 0) ? ReadCars(data) : null);
 
         SnapshotReceived?.Invoke(snapshot);
+    }
+
+    /// <summary>Tüm araçların konum/sıralama dizileri (CarIdx...). 20 Hz yeterli, her 3. karede okunur.</summary>
+    private List<CarState> ReadCars(IRacingSdkData data)
+    {
+        var drivers = _drivers;
+        var cars = new List<CarState>(drivers.Count);
+        foreach (var d in drivers)
+        {
+            var surface = SafeGetInt(data, "CarIdxTrackSurface", d.CarIdx);
+            var pct = SafeGetFloat(data, "CarIdxLapDistPct", d.CarIdx);
+            if (surface < 0 || pct < 0) continue; // dünyada değil
+
+            cars.Add(new CarState(
+                d.CarIdx, d.Number, d.Name, d.ClassName, d.ClassColor,
+                SafeGetInt(data, "CarIdxPosition", d.CarIdx),
+                SafeGetInt(data, "CarIdxClassPosition", d.CarIdx),
+                SafeGetInt(data, "CarIdxLap", d.CarIdx),
+                pct,
+                SafeGetBool(data, "CarIdxOnPitRoad", d.CarIdx),
+                true,
+                d.IsPlayer,
+                SafeGetFloat(data, "CarIdxLastLapTime", d.CarIdx),
+                SafeGetFloat(data, "CarIdxBestLapTime", d.CarIdx)));
+        }
+        return cars;
     }
 
     // The telemetry variable set can vary slightly by car/session (and across SDK updates),
@@ -83,6 +129,21 @@ public sealed class TelemetryService : IDisposable
     private static float SafeGetFloat(IRacingSdkData data, string name)
     {
         try { return data.GetFloat(name); } catch { return 0f; }
+    }
+
+    private static float SafeGetFloat(IRacingSdkData data, string name, int index)
+    {
+        try { return data.GetFloat(name, index); } catch { return 0f; }
+    }
+
+    private static int SafeGetInt(IRacingSdkData data, string name, int index)
+    {
+        try { return data.GetInt(name, index); } catch { return 0; }
+    }
+
+    private static bool SafeGetBool(IRacingSdkData data, string name, int index)
+    {
+        try { return data.GetBool(name, index); } catch { return false; }
     }
 
     private static int SafeGetInt(IRacingSdkData data, string name)

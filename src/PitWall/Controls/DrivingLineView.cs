@@ -15,10 +15,14 @@ public sealed class DrivingLineView : FrameworkElement
     private static readonly Brush CoastBrush = Freeze(Color.FromRgb(0x6B, 0x6B, 0x66));
     private static readonly Brush LabelBrush = Freeze(Color.FromRgb(0xC3, 0xC2, 0xB7));
     private static readonly Brush CarBrush = Freeze(Colors.White);
+    private static readonly Brush PitBrush = Freeze(Color.FromRgb(0xE5, 0xA9, 0x39));
+    private static readonly Pen RivalPen = FreezePen(new Pen(Brushes.Black, 1));
+    private static readonly Dictionary<int, Brush> ClassBrushes = [];
     private static readonly Pen CornerPen = new(LabelBrush, 1);
 
     private IReadOnlyList<LapSamplePoint> _samples = [];
     private IReadOnlyList<Corner> _corners = [];
+    private IReadOnlyList<CarState> _rivals = [];
     private double _carLat, _carLon;
     private bool _hasCar;
 
@@ -28,6 +32,13 @@ public sealed class DrivingLineView : FrameworkElement
     {
         _samples = samples ?? [];
         _corners = corners ?? [];
+        InvalidateVisual();
+    }
+
+    /// <summary>Rakipler yalnızca tur yüzdesiyle bilinir; çizgi üzerindeki en yakın noktaya yerleştirilir.</summary>
+    public void SetCars(IReadOnlyList<CarState>? cars)
+    {
+        _rivals = cars ?? [];
         InvalidateVisual();
     }
 
@@ -105,6 +116,21 @@ public sealed class DrivingLineView : FrameworkElement
             dc.DrawText(text, new Point(pos.X - text.Width / 2, pos.Y - text.Height / 2));
         }
 
+        foreach (var r in _rivals)
+        {
+            if (r.IsPlayer) continue;
+            var idx = NearestIndex(pts, r.LapDistPct);
+            // Çizgi eksikse (canlı tur henüz tamamlanmadı) rakibi yanlış yere koymak yerine çizme.
+            if (idx < 0 || Math.Abs(pts[idx].LapDistPct - r.LapDistPct) > 0.01) continue;
+
+            var pos = ToScreen(proj[idx]);
+            var fill = r.OnPitRoad ? PitBrush : BrushOf(r.ClassColor);
+            dc.DrawEllipse(fill, RivalPen, pos, 8, 8);
+            var text = new FormattedText(r.Number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                new Typeface("Segoe UI"), 9, Brushes.Black, dpi);
+            dc.DrawText(text, new Point(pos.X - text.Width / 2, pos.Y - text.Height / 2));
+        }
+
         if (_hasCar)
         {
             var car = ToScreen(Project(_carLat, _carLon));
@@ -123,6 +149,15 @@ public sealed class DrivingLineView : FrameworkElement
         }
         return best;
     }
+
+    public static Brush BrushOf(int rgb)
+    {
+        if (!ClassBrushes.TryGetValue(rgb, out var b))
+            ClassBrushes[rgb] = b = Freeze(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        return b;
+    }
+
+    private static Pen FreezePen(Pen p) { p.Freeze(); return p; }
 
     private static Brush Freeze(Color c)
     {
