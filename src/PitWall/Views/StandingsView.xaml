@@ -1,0 +1,93 @@
+<UserControl x:Class="PitWall.Views.StandingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1100" d:DesignHeight="640">
+    <UserControl.Resources>
+        <Style x:Key="StandCell" TargetType="DataGridCell" BasedOn="{StaticResource DarkCellStyle}">
+            <Setter Property="Foreground" Value="{Binding Fore}"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="StandRowStyle" TargetType="DataGridRow">
+            <Setter Property="Background" Value="{Binding Back}"/>
+            <Setter Property="MinHeight" Value="30"/>
+            <Setter Property="BorderBrush" Value="{Binding Stripe}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding R.ClassStart}" Value="True">
+                    <Setter Property="BorderThickness" Value="0,2,0,0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Mono" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Font.Mono}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="MonoRight" TargetType="TextBlock" BasedOn="{StaticResource Mono}">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+    <DataGrid x:Name="Grid" Style="{StaticResource DarkDataGrid}" RowStyle="{StaticResource StandRowStyle}"
+              CellStyle="{StaticResource StandCell}" SelectionMode="Single" CanUserSortColumns="False"
+              CanUserReorderColumns="False" CanUserResizeRows="False" EnableRowVirtualization="True">
+        <DataGrid.Columns>
+            <DataGridTextColumn Header="P" Binding="{Binding R.PosText}" Width="42" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTextColumn x:Name="ClassPosCol" Header="S.P" Binding="{Binding R.ClassPosText}" Width="42" Visibility="Collapsed"
+                                ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTextColumn Header="#" Binding="{Binding R.Number}" Width="52" ElementStyle="{StaticResource Mono}"/>
+            <DataGridTemplateColumn Header="Sürücü" Width="*" MinWidth="160">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Left" Width="4" Background="{Binding Stripe}" CornerRadius="2" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding R.Name}" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="iR" Binding="{Binding R.IRText}" Width="56" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTemplateColumn Header="Lisans" Width="68">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <Border Background="{Binding LicBack}" CornerRadius="3" Padding="6,1" HorizontalAlignment="Left"
+                                Visibility="{Binding LicVis}">
+                            <TextBlock Text="{Binding R.License}" Foreground="{Binding LicFore}" FontSize="11" FontWeight="Bold"
+                                       FontFamily="{StaticResource Font.Mono}"/>
+                        </Border>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Aralık" Binding="{Binding R.Interval}" Width="74" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTextColumn Header="Lider" Binding="{Binding R.Leader}" Width="74" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTextColumn Header="Son" Binding="{Binding R.Last}" Width="84" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTemplateColumn Header="En iyi" Width="84">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding R.Best}" Foreground="{Binding BestFore}" FontWeight="{Binding BestWeight}"
+                                   Style="{StaticResource MonoRight}"/>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Tur" Binding="{Binding R.Laps}" Width="48" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTextColumn Header="Pit" Binding="{Binding R.PitsText}" Width="42" ElementStyle="{StaticResource MonoRight}"/>
+            <DataGridTemplateColumn Header="+/−" Width="52">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding R.DeltaText}" Foreground="{Binding DeltaFore}" Style="{StaticResource MonoRight}"/>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Durum" Width="64">
+                <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                        <Border Background="{Binding StatusBack}" CornerRadius="3" Padding="6,1" HorizontalAlignment="Left"
+                                Visibility="{Binding StatusVis}">
+                            <TextBlock Text="{Binding R.Status}" FontSize="11" FontWeight="Bold" Foreground="White"/>
+                        </Border>
+                    </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+        </DataGrid.Columns>
+    </DataGrid>
+</UserControl>

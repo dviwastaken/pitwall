@@ -236,3 +236,187 @@ public class LapDatabaseTests
         Assert.Single(db.GetLaps());
     }
 }
+
+public class LapRecorderDelayedTimeTests
+{
+    private static TelemetrySnapshot Snap(int lap, double pct, double cur, double sessionTime, double lastTime = 0) =>
+        new(100, 5000, 3, 1, 0, 0, 0, 0, 0, lap, pct, cur, lastTime, 0, 50, 0, 0, true, sessionTime);
+
+    private static void Drive(LapRecorder rec, int lap, double t0, double lapTime, double lastTime)
+    {
+        for (var pct = 0.0; pct < 1 - 1e-9; pct += 0.005)
+            rec.OnSnapshot(Snap(lap, pct, pct * lapTime, t0 + pct * lapTime, lastTime));
+    }
+
+    private static (LapRecorder Rec, LapDatabaseService Db, List<LapListItem> Saved) Setup(TempDb tmp, SessionSummary? s = null)
+    {
+        var db = new LapDatabaseService(tmp.Path);
+        var rec = new LapRecorder(db);
+        var saved = new List<LapListItem>();
+        rec.LapSaved += saved.Add;
+        rec.OnSessionInfo(s ?? new SessionSummary("Spa", "GT3"));
+        return (rec, db, saved);
+    }
+
+    [Fact]
+    public void LateLapLastTime_IsNotMistakenForPreviousLap()
+    {
+        using var tmp = new TempDb();
+        var (rec, _, saved) = Setup(tmp);
+
+        Drive(rec, 1, 1000, 90, 80);  // önceki tur 80 sn idi
+        for (var i = 0; i < 30; i++)  // 1,5 sn gecikmeyle 90'a güncellenir
+            rec.OnSnapshot(Snap(2, i * 0.0005, i * 0.1, 1090 + i * 0.1, i * 0.1 < 1.5 ? 80 : 90));
+
+        var lap = Assert.Single(saved);
+        Assert.Equal(90, lap.LapTimeSeconds);
+    }
+
+    [Fact]
+    public void NoLapLastTimeUpdate_UsesOwnMeasurementAfter3Seconds()
+    {
+        using var tmp = new TempDb();
+        var (rec, _, saved) = Setup(tmp);
+
+        Drive(rec, 1, 1000, 90, 80);
+        for (var i = 0; i < 20; i++)
+            rec.OnSnapshot(Snap(2, i * 0.0005, i * 0.1, 1090 + i * 0.1, 80));
+        Assert.Empty(saved); // henüz 3 sn dolmadı
+        for (var i = 20; i < 40; i++)
+            rec.OnSnapshot(Snap(2, i * 0.0005, i * 0.1, 1090 + i * 0.1, 80));
+
+        var lap = Assert.Single(saved);
+        Assert.Equal(90, lap.LapTimeSeconds, 0);
+    }
+
+    [Fact]
+    public void ReplayFrames_AreIgnored()
+    {
+        using var tmp = new TempDb();
+        var (rec, _, saved) = Setup(tmp);
+
+        for (var pct = 0.0; pct < 1; pct += 0.005)
+            rec.OnSnapshot(Snap(1, pct, pct * 90, pct * 90) with { IsReplayPlaying = true });
+        rec.OnSnapshot(Snap(2, 0.001, 0.1, 90.1, 90) with { IsReplayPlaying = true });
+
+        Assert.Empty(saved);
+    }
+
+    [Fact]
+    public void NewDbSession_PerSubSessionAndSessionNum()
+    {
+        using var tmp = new TempDb();
+        var (rec, db, _) = Setup(tmp, new SessionSummary("Spa", "GT3") { SubSessionId = 1, SessionNum = 0, SessionType = "Practice" });
+        rec.OnSessionInfo(new SessionSummary("Spa", "GT3") { SubSessionId = 1, SessionNum = 0, SessionType = "Practice" });
+        Assert.Single(db.GetSessions());
+
+        rec.OnSessionInfo(new SessionSummary("Spa", "GT3") { SubSessionId = 1, SessionNum = 1, SessionType = "Race" });
+        rec.OnSessionInfo(new SessionSummary("Spa", "GT3") { SubSessionId = 2, SessionNum = 1, SessionType = "Race" });
+
+        var sessions = db.GetSessions();
+        Assert.Equal(3, sessions.Count);
+        Assert.Equal(2, sessions[0].SubSessionId);
+        Assert.Equal("Race", sessions[0].SessionType);
+    }
+}
+
+public class SessionHistoryDbTests
+{
+    [Fact]
+    public void OldSchema_GetsHistoryColumnsAndTable_Idempotently()
+    {
+        using var tmp = new TempDb();
+        using (var c = new SqliteConnection($"Data Source={tmp.Path};Pooling=False"))
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                CREATE TABLE Sessions (Id INTEGER PRIMARY KEY AUTOINCREMENT, TrackName TEXT NOT NULL, CarName TEXT NOT NULL, StartedAtUtc TEXT NOT NULL);
+                CREATE TABLE Laps (Id INTEGER PRIMARY KEY AUTOINCREMENT, SessionId INTEGER NOT NULL, LapNumber INTEGER NOT NULL, LapTimeSeconds REAL NOT NULL, RecordedAtUtc TEXT NOT NULL);
+                CREATE TABLE LapSamples (Id INTEGER PRIMARY KEY AUTOINCREMENT, LapId INTEGER NOT NULL, LapDistPct REAL NOT NULL, SpeedKph REAL NOT NULL, Throttle REAL NOT NULL, Brake REAL NOT NULL, Rpm REAL NOT NULL, Gear INTEGER NOT NULL, SteeringAngleDeg REAL NOT NULL);
+                INSERT INTO Sessions VALUES (1,'Spa','GT3','2026-01-01T00:00:00Z');
+                INSERT INTO Sessions VALUES (2,'Monza','GT3','2026-02-01T00:00:00Z');
+                INSERT INTO Laps VALUES (1,1,1,92,'2026-01-01T00:00:00Z');
+                INSERT INTO Laps VALUES (2,1,2,90,'2026-01-01T00:02:00Z');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        _ = new LapDatabaseService(tmp.Path);
+        var db = new LapDatabaseService(tmp.Path); // ikinci açılış zararsız
+
+        var sessions = db.GetSessions();
+        Assert.Equal([2, 1], sessions.Select(s => s.SessionId).ToArray()); // yeniden eskiye
+        var legacy = sessions[1];
+        Assert.Equal(2, legacy.LapCount);
+        Assert.Equal(2, legacy.ValidLapCount);
+        Assert.Equal(90, legacy.BestLap);
+        Assert.Equal("", legacy.SessionType);
+
+        var laps = db.GetSessionLaps(1);
+        Assert.Equal([1, 2], laps.Select(l => l.LapNumber).ToArray());
+        Assert.All(laps, l => { Assert.True(l.IsValid); Assert.NotNull(l.LapId); });
+        Assert.Equal(90, laps[1].LapTime);
+        Assert.Equal(0, db.GetSession(2)!.LapCount);
+        Assert.Null(db.GetSession(99));
+    }
+
+    [Fact]
+    public void SessionLap_RoundTrips_WithNaNAsNull_AndMeta()
+    {
+        using var tmp = new TempDb();
+        var db = new LapDatabaseService(tmp.Path);
+        var id = db.CreateSession("Spa", "GT3", new SessionMeta { SessionType = "Race", SubSessionId = 5, SessionNum = 2, TrackLengthM = 7000 });
+
+        db.SaveSessionLap(id, new LapRecord(1, 91.5)
+        {
+            IsValid = false, HasPit = true, UnderYellow = true, Incidents = 2, OffTracks = 1,
+            FuelUsedL = double.NaN, FuelLeftL = 30.25, Position = 4, ClassPosition = 2,
+            Sectors = [30.1, 31.2, 30.2], MaxSpeedKph = 250.5, CoastSeconds = 1.5, FullThrottlePct = 0.6, BrakingPct = 0.1,
+            TrackTempC = 35, AirTempC = 25, SessionTime = 1234.5, LapId = null,
+        });
+        db.SaveSessionLap(id, new LapRecord(2, 90.0) { Sectors = [] });
+        db.UpdateSessionMeta(id, new SessionMeta
+        {
+            SessionType = "Race", SubSessionId = 5, SessionNum = 2, StartPosition = 6, FinishPosition = 3,
+            Incidents = 4, FieldSize = 20, Sof = 2500, TrackLengthM = 7000,
+        });
+
+        var laps = db.GetSessionLaps(id);
+        var a = laps[0];
+        Assert.False(a.IsValid); Assert.True(a.HasPit); Assert.True(a.UnderYellow);
+        Assert.Equal(2, a.Incidents); Assert.Equal(1, a.OffTracks);
+        Assert.True(double.IsNaN(a.FuelUsedL));
+        Assert.Equal(30.25, a.FuelLeftL);
+        Assert.Equal([30.1, 31.2, 30.2], a.Sectors.ToArray());
+        Assert.Equal(1234.5, a.SessionTime);
+        Assert.Null(a.LapId);
+        Assert.Empty(laps[1].Sectors);
+
+        var s = db.GetSession(id)!;
+        Assert.Equal((6, 3, 4, 20, 2500), (s.StartPosition, s.FinishPosition, s.Incidents, s.FieldSize, s.Sof));
+        Assert.Equal(2, s.LapCount);
+        Assert.Equal(1, s.ValidLapCount);
+        Assert.Equal(90.0, s.BestLap);
+        Assert.True(s.IsRace);
+    }
+
+    [Fact]
+    public void DeleteLap_UnlinksSessionLap_AndGetLapsForSessionListsSampledLaps()
+    {
+        using var tmp = new TempDb();
+        var db = new LapDatabaseService(tmp.Path);
+        var sid = db.CreateSession("Spa", "GT3", new SessionMeta());
+        var samples = Enumerable.Range(0, 20).Select(i => new LapSamplePoint(i / 19.0, 100, 1, 0, 5000, 3, 0, i * 4.0)).ToList();
+        var lapId = db.SaveLap(sid, 1, 90, samples);
+        db.SaveSessionLap(sid, new LapRecord(1, 90) { LapId = lapId });
+
+        Assert.Single(db.GetLapsForSession(sid));
+        Assert.Equal(lapId, db.GetSessionLaps(sid)[0].LapId);
+
+        db.DeleteLap(lapId);
+
+        Assert.Empty(db.GetLapsForSession(sid));
+        Assert.Null(db.GetSessionLaps(sid)[0].LapId);
+    }
+}

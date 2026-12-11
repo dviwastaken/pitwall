@@ -18,7 +18,7 @@ public sealed class LapDatabaseService
             dbPath = Path.Combine(dataDir, "pitwall.db");
         }
 
-        _connectionString = $"Data Source={dbPath};Pooling=False";
+        _connectionString = $"Data Source={dbPath};Pooling=False;Default Timeout=10";
 
         EnsureCreated();
     }
@@ -99,6 +99,71 @@ public sealed class LapDatabaseService
             add.CommandText = $"ALTER TABLE LapSamples ADD COLUMN {col} REAL NOT NULL DEFAULT 0;";
             add.ExecuteNonQuery();
         }
+
+        // Oturum geçmişi geçişi (idempotent): Sessions meta sütunları + SessionLaps tablosu.
+        foreach (var (col, def) in new[]
+        {
+            ("SessionType", "TEXT NOT NULL DEFAULT ''"), ("SubSessionId", "INTEGER NOT NULL DEFAULT 0"),
+            ("SessionNum", "INTEGER NOT NULL DEFAULT 0"), ("StartPosition", "INTEGER NOT NULL DEFAULT 0"),
+            ("FinishPosition", "INTEGER NOT NULL DEFAULT 0"), ("Incidents", "INTEGER NOT NULL DEFAULT 0"),
+            ("FieldSize", "INTEGER NOT NULL DEFAULT 0"), ("Sof", "INTEGER NOT NULL DEFAULT 0"),
+            ("TrackLengthM", "REAL NOT NULL DEFAULT 0"),
+        })
+        {
+            if (HasColumn(connection, "Sessions", col)) continue;
+            using var add = connection.CreateCommand();
+            add.CommandText = $"ALTER TABLE Sessions ADD COLUMN {col} {def};";
+            add.ExecuteNonQuery();
+        }
+
+        using (var history = connection.CreateCommand())
+        {
+            history.CommandText = """
+                CREATE TABLE IF NOT EXISTS SessionLaps (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    SessionId INTEGER NOT NULL REFERENCES Sessions(Id),
+                    LapNumber INTEGER NOT NULL,
+                    LapTime REAL NOT NULL,
+                    IsValid INTEGER NOT NULL,
+                    HasPit INTEGER NOT NULL,
+                    UnderYellow INTEGER NOT NULL,
+                    Incidents INTEGER NOT NULL,
+                    OffTracks INTEGER NOT NULL,
+                    FuelUsed REAL,
+                    FuelLeft REAL,
+                    Position INTEGER NOT NULL,
+                    ClassPosition INTEGER NOT NULL,
+                    Sectors TEXT NOT NULL,
+                    MaxSpeed REAL NOT NULL,
+                    CoastS REAL NOT NULL,
+                    FullThrottlePct REAL NOT NULL,
+                    BrakingPct REAL NOT NULL,
+                    TrackTemp REAL NOT NULL,
+                    AirTemp REAL NOT NULL,
+                    SessionTime REAL NOT NULL,
+                    LapId INTEGER NULL
+                );
+                CREATE INDEX IF NOT EXISTS IX_SessionLaps_SessionId ON SessionLaps(SessionId);
+                """;
+            history.ExecuteNonQuery();
+        }
+
+        // UI okurken telemetri thread'i yazabilsin diye WAL (dosyada kalıcıdır).
+        using var wal = connection.CreateCommand();
+        wal.CommandText = "PRAGMA journal_mode=WAL;";
+        wal.ExecuteScalar();
+    }
+
+    private static bool HasColumn(SqliteConnection connection, string table, string column)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info({table});";
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+        {
+            if (string.Equals(r.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
     }
 
     public int CreateSession(string trackName, string carName)
@@ -117,6 +182,40 @@ public sealed class LapDatabaseService
         command.Parameters.AddWithValue("$startedAtUtc", DateTime.UtcNow.ToString("O"));
 
         return Convert.ToInt32((long)command.ExecuteScalar()!);
+    }
+
+    /// <summary>Meta verili oturum oluşturur (SessionTracker kullanır).</summary>
+    public int CreateSession(string trackName, string carName, SessionMeta meta)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO Sessions (TrackName, CarName, StartedAtUtc, SessionType, SubSessionId, SessionNum,
+                                  StartPosition, FinishPosition, Incidents, FieldSize, Sof, TrackLengthM)
+            VALUES ($trackName, $carName, $startedAtUtc, $type, $sub, $num, $start, $finish, $inc, $field, $sof, $len);
+            SELECT last_insert_rowid();
+            """;
+        command.Parameters.AddWithValue("$trackName", trackName);
+        command.Parameters.AddWithValue("$carName", carName);
+        command.Parameters.AddWithValue("$startedAtUtc", DateTime.UtcNow.ToString("O"));
+        AddMetaParameters(command, meta);
+
+        return Convert.ToInt32((long)command.ExecuteScalar()!);
+    }
+
+    private static void AddMetaParameters(SqliteCommand command, SessionMeta meta)
+    {
+        command.Parameters.AddWithValue("$type", meta.SessionType ?? "");
+        command.Parameters.AddWithValue("$sub", meta.SubSessionId);
+        command.Parameters.AddWithValue("$num", meta.SessionNum);
+        command.Parameters.AddWithValue("$start", meta.StartPosition);
+        command.Parameters.AddWithValue("$finish", meta.FinishPosition);
+        command.Parameters.AddWithValue("$inc", meta.Incidents);
+        command.Parameters.AddWithValue("$field", meta.FieldSize);
+        command.Parameters.AddWithValue("$sof", meta.Sof);
+        command.Parameters.AddWithValue("$len", meta.TrackLengthM);
     }
 
     public int SaveLap(int sessionId, int lapNumber, double lapTimeSeconds, IReadOnlyList<LapSamplePoint> samples)
@@ -258,6 +357,7 @@ public sealed class LapDatabaseService
         command.Transaction = transaction;
         command.CommandText = """
             DELETE FROM LapSamples WHERE LapId = $lapId;
+            UPDATE SessionLaps SET LapId = NULL WHERE LapId = $lapId;
             DELETE FROM Laps WHERE Id = $lapId;
             """;
         command.Parameters.AddWithValue("$lapId", lapId);
@@ -285,5 +385,210 @@ public sealed class LapDatabaseService
 
         var id = command.ExecuteScalar();
         return id == null ? null : GetLapSamples(Convert.ToInt32((long)id));
+    }
+
+    // ---------- Oturum geçmişi (SÖZLEŞME: imzalar değişmez, yalnızca eklenebilir) ----------
+
+    private const string SessionSelect = """
+        SELECT s.Id, s.TrackName, s.CarName, s.StartedAtUtc, s.SessionType, s.SubSessionId, s.StartPosition,
+               s.FinishPosition, s.Incidents, s.FieldSize, s.Sof, s.TrackLengthM,
+               (SELECT COUNT(*) FROM SessionLaps x WHERE x.SessionId = s.Id),
+               (SELECT COUNT(*) FROM SessionLaps x WHERE x.SessionId = s.Id AND x.IsValid = 1),
+               (SELECT MIN(x.LapTime) FROM SessionLaps x WHERE x.SessionId = s.Id AND x.IsValid = 1 AND x.LapTime > 0),
+               (SELECT COUNT(*) FROM Laps l WHERE l.SessionId = s.Id),
+               (SELECT MIN(l.LapTimeSeconds) FROM Laps l WHERE l.SessionId = s.Id)
+        FROM Sessions s
+        """;
+
+    private static SessionListItem ReadSession(SqliteDataReader r)
+    {
+        var sessionLaps = r.GetInt32(12);
+        var legacy = sessionLaps == 0; // SessionLaps satırı yok: Laps tablosundan türet, hepsi geçerli.
+        var best = legacy ? (r.IsDBNull(16) ? 0 : r.GetDouble(16)) : (r.IsDBNull(14) ? 0 : r.GetDouble(14));
+        return new SessionListItem(
+            r.GetInt32(0), r.GetString(1), r.GetString(2),
+            DateTime.Parse(r.GetString(3), System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime())
+        {
+            SessionType = r.GetString(4),
+            SubSessionId = r.GetInt32(5),
+            StartPosition = r.GetInt32(6),
+            FinishPosition = r.GetInt32(7),
+            Incidents = r.GetInt32(8),
+            FieldSize = r.GetInt32(9),
+            Sof = r.GetInt32(10),
+            TrackLengthM = r.GetDouble(11),
+            LapCount = legacy ? r.GetInt32(15) : sessionLaps,
+            ValidLapCount = legacy ? r.GetInt32(15) : r.GetInt32(13),
+            BestLap = best,
+        };
+    }
+
+    /// <summary>Tüm oturumlar, yeniden eskiye.</summary>
+    public List<SessionListItem> GetSessions()
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SessionSelect + " ORDER BY s.StartedAtUtc DESC, s.Id DESC;";
+        var results = new List<SessionListItem>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read()) results.Add(ReadSession(reader));
+        return results;
+    }
+
+    public SessionListItem? GetSession(int sessionId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = SessionSelect + " WHERE s.Id = $id;";
+        command.Parameters.AddWithValue("$id", sessionId);
+        using var reader = command.ExecuteReader();
+        return reader.Read() ? ReadSession(reader) : null;
+    }
+
+    private static double? NullIfNaN(double v) => double.IsNaN(v) || double.IsInfinity(v) ? null : v;
+
+    private static string FormatSectors(IReadOnlyList<double> sectors) =>
+        string.Join(';', sectors.Select(x => x.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+
+    private static List<double> ParseSectors(string text) =>
+        text.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+    /// <summary>Oturumun tüm turları (geçersizler dahil), tur sırasıyla.</summary>
+    public List<LapRecord> GetSessionLaps(int sessionId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        var results = new List<LapRecord>();
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                SELECT LapNumber, LapTime, IsValid, HasPit, UnderYellow, Incidents, OffTracks, FuelUsed, FuelLeft,
+                       Position, ClassPosition, Sectors, MaxSpeed, CoastS, FullThrottlePct, BrakingPct,
+                       TrackTemp, AirTemp, SessionTime, LapId
+                FROM SessionLaps WHERE SessionId = $id ORDER BY LapNumber ASC, Id ASC;
+                """;
+            command.Parameters.AddWithValue("$id", sessionId);
+            using var r = command.ExecuteReader();
+            while (r.Read())
+            {
+                results.Add(new LapRecord(r.GetInt32(0), r.GetDouble(1))
+                {
+                    IsValid = r.GetInt32(2) != 0,
+                    HasPit = r.GetInt32(3) != 0,
+                    UnderYellow = r.GetInt32(4) != 0,
+                    Incidents = r.GetInt32(5),
+                    OffTracks = r.GetInt32(6),
+                    FuelUsedL = r.IsDBNull(7) ? double.NaN : r.GetDouble(7),
+                    FuelLeftL = r.IsDBNull(8) ? double.NaN : r.GetDouble(8),
+                    Position = r.GetInt32(9),
+                    ClassPosition = r.GetInt32(10),
+                    Sectors = ParseSectors(r.GetString(11)),
+                    MaxSpeedKph = r.GetDouble(12),
+                    CoastSeconds = r.GetDouble(13),
+                    FullThrottlePct = r.GetDouble(14),
+                    BrakingPct = r.GetDouble(15),
+                    TrackTempC = r.GetDouble(16),
+                    AirTempC = r.GetDouble(17),
+                    SessionTime = r.GetDouble(18),
+                    LapId = r.IsDBNull(19) ? null : r.GetInt32(19),
+                });
+            }
+        }
+
+        if (results.Count > 0) return results;
+
+        // Eski oturum: SessionLaps yok, Laps tablosundan türet (hepsi geçerli).
+        using var legacy = connection.CreateCommand();
+        legacy.CommandText = "SELECT Id, LapNumber, LapTimeSeconds FROM Laps WHERE SessionId = $id ORDER BY LapNumber ASC, Id ASC;";
+        legacy.Parameters.AddWithValue("$id", sessionId);
+        using var lr = legacy.ExecuteReader();
+        while (lr.Read())
+            results.Add(new LapRecord(lr.GetInt32(1), lr.GetDouble(2)) { IsValid = true, LapId = lr.GetInt32(0) });
+        return results;
+    }
+
+    /// <summary>Oturuma bir tur özeti ekler (LapId doluysa örnekli tura bağlanır).</summary>
+    public void SaveSessionLap(int sessionId, LapRecord lap)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO SessionLaps (SessionId, LapNumber, LapTime, IsValid, HasPit, UnderYellow, Incidents, OffTracks,
+                FuelUsed, FuelLeft, Position, ClassPosition, Sectors, MaxSpeed, CoastS, FullThrottlePct, BrakingPct,
+                TrackTemp, AirTemp, SessionTime, LapId)
+            VALUES ($sid, $num, $time, $valid, $pit, $yellow, $inc, $off, $fu, $fl, $pos, $cpos, $sectors, $max,
+                $coast, $full, $brake, $tt, $at, $st, $lapId);
+            """;
+        command.Parameters.AddWithValue("$sid", sessionId);
+        command.Parameters.AddWithValue("$num", lap.LapNumber);
+        command.Parameters.AddWithValue("$time", lap.LapTime);
+        command.Parameters.AddWithValue("$valid", lap.IsValid ? 1 : 0);
+        command.Parameters.AddWithValue("$pit", lap.HasPit ? 1 : 0);
+        command.Parameters.AddWithValue("$yellow", lap.UnderYellow ? 1 : 0);
+        command.Parameters.AddWithValue("$inc", lap.Incidents);
+        command.Parameters.AddWithValue("$off", lap.OffTracks);
+        command.Parameters.AddWithValue("$fu", (object?)NullIfNaN(lap.FuelUsedL) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$fl", (object?)NullIfNaN(lap.FuelLeftL) ?? DBNull.Value);
+        command.Parameters.AddWithValue("$pos", lap.Position);
+        command.Parameters.AddWithValue("$cpos", lap.ClassPosition);
+        command.Parameters.AddWithValue("$sectors", FormatSectors(lap.Sectors));
+        command.Parameters.AddWithValue("$max", NullIfNaN(lap.MaxSpeedKph) ?? 0);
+        command.Parameters.AddWithValue("$coast", NullIfNaN(lap.CoastSeconds) ?? 0);
+        command.Parameters.AddWithValue("$full", NullIfNaN(lap.FullThrottlePct) ?? 0);
+        command.Parameters.AddWithValue("$brake", NullIfNaN(lap.BrakingPct) ?? 0);
+        command.Parameters.AddWithValue("$tt", NullIfNaN(lap.TrackTempC) ?? 0);
+        command.Parameters.AddWithValue("$at", NullIfNaN(lap.AirTempC) ?? 0);
+        command.Parameters.AddWithValue("$st", NullIfNaN(lap.SessionTime) ?? 0);
+        command.Parameters.AddWithValue("$lapId", (object?)lap.LapId ?? DBNull.Value);
+        command.ExecuteNonQuery();
+    }
+
+    public void UpdateSessionMeta(int sessionId, SessionMeta meta)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            UPDATE Sessions SET SessionType = $type, SubSessionId = $sub, SessionNum = $num, StartPosition = $start,
+                FinishPosition = $finish, Incidents = $inc, FieldSize = $field, Sof = $sof, TrackLengthM = $len
+            WHERE Id = $id;
+            """;
+        command.Parameters.AddWithValue("$id", sessionId);
+        AddMetaParameters(command, meta);
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Oturumun örnekli (temiz) turları.</summary>
+    public List<LapListItem> GetLapsForSession(int sessionId)
+    {
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT l.Id, s.TrackName, s.CarName, l.LapNumber, l.LapTimeSeconds, l.RecordedAtUtc,
+                   l.LapTimeSeconds = (SELECT MIN(l2.LapTimeSeconds) FROM Laps l2 WHERE l2.SessionId = s.Id) AS IsBest
+            FROM Laps l
+            JOIN Sessions s ON s.Id = l.SessionId
+            WHERE l.SessionId = $id
+            ORDER BY l.LapNumber ASC, l.Id ASC;
+            """;
+        command.Parameters.AddWithValue("$id", sessionId);
+        var results = new List<LapListItem>();
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            results.Add(new LapListItem(
+                reader.GetInt32(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3), reader.GetDouble(4),
+                DateTime.Parse(reader.GetString(5), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.RoundtripKind).ToUniversalTime(),
+                reader.GetInt32(6) == 1));
+        }
+        return results;
     }
 }

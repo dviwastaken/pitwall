@@ -1,0 +1,222 @@
+<UserControl x:Class="PitWall.Views.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:dash="clr-namespace:PitWall.Controls.Dashboard"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="760">
+    <UserControl.Resources>
+        <Style x:Key="Cap" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Dim}"/>
+        </Style>
+        <Style x:Key="Num" TargetType="TextBlock" BasedOn="{StaticResource MonoValue}">
+            <Setter Property="Foreground" Value="{StaticResource Brush.Text}"/>
+        </Style>
+        <Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource CardBorder}"/>
+        <Style x:Key="Lamp" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Brush.Card2}"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="0,0,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*" MinHeight="420"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Border x:Name="FlagBanner" Grid.Row="0" Visibility="Collapsed" Height="46" CornerRadius="6" Margin="0,0,10,8"
+                    BorderBrush="{StaticResource Brush.Line}" BorderThickness="1">
+                <TextBlock x:Name="FlagText" FontSize="24" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+
+            <Border x:Name="CueBorder" Grid.Row="1" Visibility="Collapsed" CornerRadius="6" Padding="14,8" Margin="0,0,10,8"
+                    Background="{StaticResource Brush.Card}" BorderThickness="4,0,0,0" BorderBrush="{StaticResource Brush.Blue}">
+                <TextBlock x:Name="CueText" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Brush.Text}" TextTrimming="CharacterEllipsis"/>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource Card}" Padding="10,8">
+                <dash:ShiftLightsBar x:Name="Shift"/>
+            </Border>
+
+            <Grid Grid.Row="3" Margin="0,0,-10,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*" MinWidth="300"/>
+                    <ColumnDefinition Width="1.1*" MinWidth="240"/>
+                    <ColumnDefinition Width="0.7*" MinWidth="170"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- SOL -->
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="GearText" Text="N" FontSize="104" FontWeight="Bold" FontFamily="{StaticResource Font.Mono}"
+                                       Foreground="{StaticResource Brush.Text}" MinWidth="90" TextAlignment="Center" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="SpeedText" Text="—" FontSize="44" Style="{StaticResource Num}" Margin="0"/>
+                                    <TextBlock Text="km/h" Style="{StaticResource Cap}" VerticalAlignment="Bottom" Margin="6,0,0,8"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="RpmText" Text="—" FontSize="24" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Muted}" Margin="0"/>
+                                    <TextBlock Text="RPM" Style="{StaticResource Cap}" VerticalAlignment="Bottom" Margin="6,0,0,4"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                <Border x:Name="PitLamp" Style="{StaticResource Lamp}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="PitLampIcon" Text="&#xE7C1;" Style="{StaticResource Icon}" Foreground="{StaticResource Brush.Dim}"/>
+                                        <TextBlock x:Name="PitLampText" Text="PIT" FontWeight="Bold" Margin="6,0,0,0" Foreground="{StaticResource Brush.Dim}"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border x:Name="RevLamp" Style="{StaticResource Lamp}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="RevLampIcon" Text="&#xE7BA;" Style="{StaticResource Icon}" Foreground="{StaticResource Brush.Dim}"/>
+                                        <TextBlock x:Name="RevLampText" Text="LİM" FontWeight="Bold" Margin="6,0,0,0" Foreground="{StaticResource Brush.Dim}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="1" Style="{StaticResource Card}">
+                        <StackPanel VerticalAlignment="Top">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="DeltaText" Text="—" FontSize="42" FontWeight="Bold" Style="{StaticResource Num}" Margin="0"/>
+                                    <TextBlock x:Name="TrendIcon" Style="{StaticResource Icon}" FontSize="26" Margin="10,0,0,0"/>
+                                </StackPanel>
+                                <WrapPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" MaxWidth="260">
+                                    <RadioButton x:Name="PillStored" GroupName="DeltaRef" Tag="Stored" Content="Kayıtlı" Style="{StaticResource MetricPill}" Margin="6,0,0,4"/>
+                                    <RadioButton x:Name="PillSession" GroupName="DeltaRef" Tag="SessionBest" Content="Oturum" Style="{StaticResource MetricPill}" Margin="6,0,0,4"/>
+                                    <RadioButton x:Name="PillPersonal" GroupName="DeltaRef" Tag="PersonalBest" Content="Kişisel" Style="{StaticResource MetricPill}" Margin="6,0,0,4"/>
+                                    <RadioButton x:Name="PillOptimal" GroupName="DeltaRef" Tag="Optimal" Content="Optimal" Style="{StaticResource MetricPill}" Margin="6,0,0,4"/>
+                                </WrapPanel>
+                            </Grid>
+                            <dash:DeltaBar x:Name="DeltaBarCtl" Margin="0,6,0,12"/>
+                            <UniformGrid Columns="4" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="ŞİMDİ" Style="{StaticResource Cap}"/>
+                                    <TextBlock x:Name="LapNowText" Text="—" FontSize="18" Style="{StaticResource Num}" Margin="0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="SON" Style="{StaticResource Cap}"/>
+                                    <TextBlock x:Name="LapLastText" Text="—" FontSize="18" Style="{StaticResource Num}" Margin="0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="EN İYİ" Style="{StaticResource Cap}"/>
+                                    <TextBlock x:Name="LapBestText" Text="—" FontSize="18" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Purple}" Margin="0"/>
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Text="TAHMİN" Style="{StaticResource Cap}"/>
+                                    <TextBlock x:Name="LapPredText" Text="—" FontSize="18" Style="{StaticResource Num}" Foreground="{StaticResource Brush.Blue}" Margin="0"/>
+                                </StackPanel>
+                            </UniformGrid>
+                            <dash:SectorBar x:Name="SectorBarCtl"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ORTA -->
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="1.5*"/>
+                        <RowDefinition Height="1*" MinHeight="150"/>
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}" Padding="8">
+                        <dash:RadarView x:Name="Radar"/>
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="8">
+                        <dash:GMeter x:Name="G"/>
+                    </Border>
+                </Grid>
+
+                <!-- SAĞ -->
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <dash:InputBars x:Name="Inputs" MinHeight="120"/>
+                        <UniformGrid Grid.Row="1" Columns="4" Margin="0,4,0,8">
+                            <TextBlock Text="KAV" Style="{StaticResource Cap}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="FREN" Style="{StaticResource Cap}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="GAZ" Style="{StaticResource Cap}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="FFB" Style="{StaticResource Cap}" HorizontalAlignment="Center"/>
+                        </UniformGrid>
+                        <Grid Grid.Row="2" Height="96">
+                            <dash:SteeringWheel x:Name="Wheel"/>
+                            <TextBlock x:Name="SteerText" Text="—" FontSize="13" Style="{StaticResource Num}" Margin="0"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Brush.Muted}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ALT -->
+            <WrapPanel Grid.Row="4" x:Name="BottomPanel" Margin="0,0,0,0">
+                <Border Style="{StaticResource Card}" MinWidth="230">
+                    <StackPanel>
+                        <TextBlock Text="OTURUM" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <WrapPanel x:Name="PanelSession" MaxWidth="260"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" MinWidth="200">
+                    <StackPanel>
+                        <TextBlock Text="YAKIT" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <WrapPanel x:Name="PanelFuel" MaxWidth="220"/>
+                        <Grid Height="6" Margin="0,2,0,0" x:Name="FuelBarHost" SizeChanged="FuelBarHost_SizeChanged">
+                            <Border Background="{StaticResource Brush.Card2}" CornerRadius="3"/>
+                            <Border x:Name="FuelBarFill" Background="{StaticResource Brush.Green}" CornerRadius="3" HorizontalAlignment="Left" Width="0"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" Width="250">
+                    <StackPanel>
+                        <TextBlock Text="LASTİK" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <dash:TireView x:Name="Tires" Height="132"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" MinWidth="200">
+                    <StackPanel>
+                        <TextBlock Text="ARAÇ" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <WrapPanel x:Name="PanelCar" MaxWidth="260"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" MinWidth="200">
+                    <StackPanel>
+                        <TextBlock Text="HAVA" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <WrapPanel x:Name="PanelWeather" MaxWidth="260"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Card}" MinWidth="150">
+                    <StackPanel>
+                        <TextBlock Text="SİSTEM" Style="{StaticResource Cap}" Margin="0,0,0,4"/>
+                        <WrapPanel x:Name="PanelSystem" MaxWidth="180"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

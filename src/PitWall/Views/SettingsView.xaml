@@ -1,0 +1,232 @@
+<UserControl x:Class="PitWall.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700">
+    <UserControl.Resources>
+        <Style x:Key="DarkCombo" TargetType="ComboBox">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="#1B1B1A"/>
+            <Setter Property="Padding" Value="10,6,28,6"/>
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ComboBoxItem">
+                                    <Border x:Name="Bd" Background="Transparent" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsHighlighted" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#2C2C2A"/>
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#22344D"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ComboBox">
+                        <Grid>
+                            <ToggleButton ClickMode="Press" Focusable="False"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border Background="{Binding Background, RelativeSource={RelativeSource AncestorType=ComboBox}}"
+                                                BorderBrush="#2C2C2A" BorderThickness="1" CornerRadius="4"/>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <ContentPresenter IsHitTestVisible="False" Margin="{TemplateBinding Padding}"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                            <TextBlock Text="&#xE70D;" FontFamily="{StaticResource Font.Icons}" FontSize="10"
+                                       Foreground="{StaticResource Brush.Muted}" IsHitTestVisible="False"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
+                                   Focusable="False" PopupAnimation="Fade">
+                                <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="320" Background="#1B1B1A"
+                                        BorderBrush="#2C2C2A" BorderThickness="1" CornerRadius="4" Margin="0,2,0,0">
+                                    <ScrollViewer><ItemsPresenter/></ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RowLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#C3C2B7"/>
+        </Style>
+        <Style x:Key="ValueText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+        <Style x:Key="SmallButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="8,0,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,10,10,0">
+        <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+
+            <!-- Görünüm -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" Foreground="{StaticResource Brush.Blue}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Görünüm" Margin="0"/>
+                    </StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Yenileme (Hz)"/>
+                        <Slider x:Name="HzSlider" Grid.Column="1" Minimum="15" Maximum="60" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="HzText" Grid.Column="2" Style="{StaticResource ValueText}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Başlangıç -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="{StaticResource Brush.Green}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Başlangıç" Margin="0"/>
+                    </StackPanel>
+                    <CheckBox x:Name="DemoCheck" Content="Demo modunda başla" Foreground="White" Click="Check_Click"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Ses -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE767;" Foreground="{StaticResource Brush.Purple}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Ses" Margin="0"/>
+                    </StackPanel>
+                    <WrapPanel Margin="0,0,0,10">
+                        <CheckBox x:Name="VoiceCheck" Content="Sesli koç" Foreground="White" Margin="0,0,18,0" Click="Check_Click"/>
+                        <CheckBox x:Name="SpotterCheck" Content="Spotter" Foreground="White" Margin="0,0,18,0" Click="Check_Click"/>
+                        <CheckBox x:Name="CuesCheck" Content="İpuçları" Foreground="White" Click="Check_Click"/>
+                    </WrapPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Ses"/>
+                        <ComboBox x:Name="VoiceBox" Grid.Column="1" Style="{StaticResource DarkCombo}" SelectionChanged="Combo_Changed"/>
+                        <Button Grid.Column="2" Style="{StaticResource SmallButton}" Click="VoiceTest_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="12" Margin="0,0,6,0"/>
+                                <TextBlock Text="Test"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Hız"/>
+                        <Slider x:Name="RateSlider" Grid.Column="1" Minimum="0.5" Maximum="2" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RateText" Grid.Column="2" Style="{StaticResource ValueText}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- AI Koç -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" Foreground="{StaticResource Brush.Amber}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="AI Koç" Margin="0"/>
+                    </StackPanel>
+                    <WrapPanel Margin="0,0,0,10">
+                        <RadioButton x:Name="ProvAuto" GroupName="prov" Content="Otomatik" Tag="Auto" Style="{StaticResource MetricPill}" Click="Provider_Click"/>
+                        <RadioButton x:Name="ProvApi" GroupName="prov" Content="Claude API" Tag="Api" Style="{StaticResource MetricPill}" Click="Provider_Click"/>
+                        <RadioButton x:Name="ProvCli" GroupName="prov" Content="Claude CLI" Tag="ClaudeCli" Style="{StaticResource MetricPill}" Click="Provider_Click"/>
+                        <RadioButton x:Name="ProvOff" GroupName="prov" Content="Çevrimdışı" Tag="Offline" Style="{StaticResource MetricPill}" Click="Provider_Click"/>
+                    </WrapPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Model"/>
+                        <ComboBox x:Name="ModelBox" Grid.Column="1" Style="{StaticResource DarkCombo}" DisplayMemberPath="Label" SelectedValuePath="Id" SelectionChanged="Combo_Changed"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="API anahtarı"/>
+                        <PasswordBox x:Name="KeyBox" Grid.Column="1" Background="#161615" Foreground="White" BorderBrush="#2C2C2A" Padding="8,6" CaretBrush="White"/>
+                        <Button Grid.Column="2" Style="{StaticResource SmallButton}" Content="Kaydet" Click="KeySave_Click"/>
+                        <Button Grid.Column="3" Style="{StaticResource SmallButton}" Content="Sil" Click="KeyClear_Click"/>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="160,0,0,8">
+                        <TextBlock x:Name="KeyIcon" Style="{StaticResource Icon}" FontSize="12" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="KeyStatus" FontSize="12" Foreground="{StaticResource Brush.Muted}"/>
+                    </StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="CLI yolu"/>
+                        <TextBox x:Name="CliBox" Grid.Column="1" Style="{StaticResource DarkTextBox}" TextChanged="CliBox_TextChanged"/>
+                    </Grid>
+                    <TextBlock Text="ant auth login ya da API anahtarı" FontSize="12" Foreground="{StaticResource Brush.Dim}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Strateji -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE9D2;" Foreground="{StaticResource Brush.Orange}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Strateji" Margin="0"/>
+                    </StackPanel>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Yakıt payı (tur)"/>
+                        <Slider x:Name="MarginSlider" Grid.Column="1" Minimum="0" Maximum="3" TickFrequency="0.1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="MarginText" Grid.Column="2" Style="{StaticResource ValueText}"/>
+                    </Grid>
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Pit kaybı (s)"/>
+                        <Slider x:Name="PitSlider" Grid.Column="1" Minimum="5" Maximum="90" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="PitText" Grid.Column="2" Style="{StaticResource ValueText}"/>
+                    </Grid>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource RowLabel}" Text="Relative araç sayısı"/>
+                        <Slider x:Name="RelSlider" Grid.Column="1" Minimum="2" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="Slider_Changed" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RelText" Grid.Column="2" Style="{StaticResource ValueText}"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Veri -->
+            <Border Style="{StaticResource CardBorder}" Margin="0,0,0,16">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" Foreground="{StaticResource Brush.Muted}" Margin="0,0,8,0"/>
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Veri" Margin="0"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Click="OpenData_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8DA;" FontSize="13" Margin="0,0,8,0"/>
+                            <TextBlock Text="Veri klasörünü aç"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

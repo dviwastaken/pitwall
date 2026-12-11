@@ -1,0 +1,172 @@
+<UserControl x:Class="PitWall.Views.RaceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1000" d:DesignHeight="640">
+    <UserControl.Resources>
+        <Style x:Key="Small" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource Brush.Muted}"/>
+        </Style>
+        <Style x:Key="BattleGap" TargetType="TextBlock" BasedOn="{StaticResource MonoValue}">
+            <Setter Property="FontSize" Value="28"/>
+        </Style>
+        <Style x:Key="Chip" TargetType="Border">
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="5,1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="0,0,0,0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="340"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- RELATIVE -->
+        <Border Grid.Column="0" Style="{StaticResource CardBorder}" Padding="10">
+            <Grid>
+                <ItemsControl x:Name="RelList" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{Binding Back}" CornerRadius="4" Margin="0,1" Padding="0,7">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="5"/>
+                                        <ColumnDefinition Width="46"/>
+                                        <ColumnDefinition Width="58"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="92"/>
+                                        <ColumnDefinition Width="76"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0" Background="{Binding Stripe}" CornerRadius="2" Margin="3,0,0,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Pos}" Foreground="{Binding Fore}" FontSize="15" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Number}" Foreground="{Binding Fore}" FontSize="15"
+                                               FontFamily="{StaticResource Font.Mono}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Name}" Foreground="{Binding Fore}" FontSize="15" FontWeight="{Binding Weight}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding IR}" Foreground="{Binding Fore}" FontSize="13" FontFamily="{StaticResource Font.Mono}"
+                                                   Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                        <Border Style="{StaticResource Chip}" Background="{Binding LicBack}" Visibility="{Binding LicVis}">
+                                            <TextBlock Text="{Binding Lic}" Foreground="{Binding LicFore}" FontSize="11" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="5" Text="{Binding Gap}" Foreground="{Binding Fore}" FontSize="16" FontWeight="SemiBold"
+                                               FontFamily="{StaticResource Font.Mono}" HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="RelEmpty" Text="—" Foreground="{StaticResource Brush.Dim}" FontSize="22"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- SAĞ KOLON -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="10,0,0,0">
+            <StackPanel>
+                <!-- SAVAŞ -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Savaş" Style="{StaticResource SectionTitle}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70E;" Foreground="{StaticResource Brush.Muted}" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Önde" Style="{StaticResource Small}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock x:Name="AGap" Text="—" Style="{StaticResource BattleGap}"/>
+                                <TextBlock x:Name="AName" Text="" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="ATrend" Text="" Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                                <TextBlock x:Name="ACatch" Text="" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="ALast" Text="" Style="{StaticResource Small}" FontFamily="{StaticResource Font.Mono}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE70D;" Foreground="{StaticResource Brush.Muted}" Margin="0,0,4,0"/>
+                                    <TextBlock Text="Arkada" Style="{StaticResource Small}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock x:Name="BGap" Text="—" Style="{StaticResource BattleGap}"/>
+                                <TextBlock x:Name="BName" Text="" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="BTrend" Text="" Style="{StaticResource Small}" Margin="0,4,0,0"/>
+                                <TextBlock x:Name="BCatch" Text="" FontSize="13" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="BLast" Text="" Style="{StaticResource Small}" FontFamily="{StaticResource Font.Mono}"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- PIT -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Pit" Style="{StaticResource SectionTitle}"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="PitNow" Text="—" FontSize="26" FontWeight="SemiBold" FontFamily="{StaticResource Font.Mono}"/>
+                            <TextBlock Text="&#xE72A;" Style="{StaticResource Icon}" Foreground="{StaticResource Brush.Dim}" Margin="10,0"/>
+                            <TextBlock x:Name="PitAfter" Text="—" FontSize="26" FontWeight="SemiBold" FontFamily="{StaticResource Font.Mono}"/>
+                            <TextBlock x:Name="PitCars" Text="" Style="{StaticResource Small}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Grid Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Önünde" Style="{StaticResource Small}"/>
+                                <TextBlock x:Name="PitAheadName" Text="—" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PitAheadGap" Text="" Style="{StaticResource Small}" FontFamily="{StaticResource Font.Mono}"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1">
+                                <TextBlock Text="Arkanda" Style="{StaticResource Small}"/>
+                                <TextBlock x:Name="PitBehindName" Text="—" FontSize="13" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PitBehindGap" Text="" Style="{StaticResource Small}" FontFamily="{StaticResource Font.Mono}"/>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <Border Style="{StaticResource Chip}" Background="{StaticResource Brush.Card2}" Margin="0,0,6,0">
+                                <TextBlock x:Name="PitLossText" Text="" FontSize="12" FontFamily="{StaticResource Font.Mono}"/>
+                            </Border>
+                            <Border Style="{StaticResource Chip}" Background="{StaticResource Brush.Card2}">
+                                <TextBlock x:Name="PitWindowText" Text="" FontSize="12" FontFamily="{StaticResource Font.Mono}"/>
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- YARIŞ -->
+                <Border Style="{StaticResource CardBorder}" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="Yarış" Style="{StaticResource SectionTitle}"/>
+                        <UniformGrid Columns="2">
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="SOF" Style="{StaticResource CardLabel}"/>
+                                <TextBlock x:Name="InfoSof" Text="—" Style="{StaticResource MonoValue}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="Alan" Style="{StaticResource CardLabel}"/>
+                                <TextBlock x:Name="InfoField" Text="—" Style="{StaticResource MonoValue}"/>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="Başlangıç" Style="{StaticResource CardLabel}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="InfoPos" Text="—" Style="{StaticResource MonoValue}" FontSize="20"/>
+                                    <TextBlock x:Name="InfoDelta" Text="" FontSize="16" FontWeight="SemiBold" Margin="8,0,0,0" VerticalAlignment="Bottom"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="iR tahmin" Style="{StaticResource CardLabel}"/>
+                                <TextBlock x:Name="InfoIr" Text="—" Style="{StaticResource MonoValue}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Olay" Style="{StaticResource CardLabel}"/>
+                                <TextBlock x:Name="InfoInc" Text="—" Style="{StaticResource MonoValue}"/>
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

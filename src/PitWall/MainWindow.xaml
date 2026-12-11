@@ -5,154 +5,50 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:PitWall"
         xmlns:ctl="clr-namespace:PitWall.Controls"
+        xmlns:views="clr-namespace:PitWall.Views"
         xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
         mc:Ignorable="d"
-        Title="PitWall — iRacing Telemetri" Height="760" Width="1100"
-        MinHeight="560" MinWidth="640"
+        Title="PitWall — iRacing Telemetri" Height="820" Width="1320"
+        MinHeight="600" MinWidth="900"
         Background="#0D0D0D"
         Closing="MainWindow_OnClosing">
     <Window.Resources>
-        <Style TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-        </Style>
-        <Style TargetType="TabControl">
+        <!-- Sol dikey menü -->
+        <Style x:Key="NavTabControl" TargetType="TabControl">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabControl">
                         <DockPanel Background="{TemplateBinding Background}">
-                            <TabPanel x:Name="HeaderPanel" DockPanel.Dock="Top" IsItemsHost="True"
-                                      Background="Transparent" HorizontalAlignment="Left"/>
+                            <Border DockPanel.Dock="Left" Background="#121211" CornerRadius="6" Padding="6" Margin="0,0,14,0">
+                                <StackPanel x:Name="HeaderPanel" IsItemsHost="True" Width="150"/>
+                            </Border>
                             <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
                         </DockPanel>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
-
-        <Style TargetType="TabItem">
+        <Style x:Key="NavTabItem" TargetType="TabItem">
             <Setter Property="Foreground" Value="#C3C2B7"/>
             <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Padding" Value="4,8"/>
-            <Setter Property="Margin" Value="0,0,14,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="HeaderBorder" Background="Transparent" BorderThickness="0,0,0,2" BorderBrush="Transparent"
-                                Padding="{TemplateBinding Padding}" HorizontalAlignment="Left">
-                            <TextBlock x:Name="ContentSite" Text="{TemplateBinding Header}"
-                                       Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}"
-                                       HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="HeaderBorder" Property="BorderBrush" Value="#3987E5"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="MinimalScrollBarThumb" TargetType="Thumb">
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Thumb">
-                        <Border Background="#3A3A38" CornerRadius="4"/>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style TargetType="ScrollBar">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Width" Value="8"/>
-            <Setter Property="MinWidth" Value="8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ScrollBar">
-                        <Grid Background="Transparent" Margin="1,0">
-                            <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                <Track.DecreaseRepeatButton>
-                                    <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False"/>
-                                </Track.DecreaseRepeatButton>
-                                <Track.Thumb>
-                                    <Thumb Style="{StaticResource MinimalScrollBarThumb}" Width="6"/>
-                                </Track.Thumb>
-                                <Track.IncreaseRepeatButton>
-                                    <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False"/>
-                                </Track.IncreaseRepeatButton>
-                            </Track>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-            <Style.Triggers>
-                <Trigger Property="Orientation" Value="Horizontal">
-                    <Setter Property="Width" Value="Auto"/>
-                    <Setter Property="Height" Value="8"/>
-                    <Setter Property="MinWidth" Value="0"/>
-                    <Setter Property="MinHeight" Value="8"/>
-                    <Setter Property="Template">
-                        <Setter.Value>
-                            <ControlTemplate TargetType="ScrollBar">
-                                <Grid Background="Transparent" Margin="0,1">
-                                    <Track x:Name="PART_Track">
-                                        <Track.DecreaseRepeatButton>
-                                            <RepeatButton Command="ScrollBar.PageLeftCommand" Opacity="0" Focusable="False"/>
-                                        </Track.DecreaseRepeatButton>
-                                        <Track.Thumb>
-                                            <Thumb Style="{StaticResource MinimalScrollBarThumb}" Height="6"/>
-                                        </Track.Thumb>
-                                        <Track.IncreaseRepeatButton>
-                                            <RepeatButton Command="ScrollBar.PageRightCommand" Opacity="0" Focusable="False"/>
-                                        </Track.IncreaseRepeatButton>
-                                    </Track>
-                                </Grid>
-                            </ControlTemplate>
-                        </Setter.Value>
-                    </Setter>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <Style x:Key="DarkColumnHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#1B1B1A"/>
-            <Setter Property="Foreground" Value="#C3C2B7"/>
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Padding" Value="8,7"/>
-            <Setter Property="BorderBrush" Value="#2C2C2A"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-        </Style>
-
-        <Style x:Key="DarkCellStyle" TargetType="DataGridCell">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="8,6"/>
-            <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#22344D"/>
-                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="MetricPill" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#C3C2B7"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Pill" Background="#1B1B1A" CornerRadius="12" Padding="12,4">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontSize="12"/>
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="5" Padding="10,8" Margin="0,1">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{TemplateBinding Tag}" FontFamily="{StaticResource Font.Icons}" FontSize="15"
+                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" Width="22"/>
+                                <TextBlock Text="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
+                                           FontSize="{TemplateBinding FontSize}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Pill" Property="Background" Value="#2C2C2A"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#1B1B1A"/>
                             </Trigger>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Pill" Property="Background" Value="#22344D"/>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#22344D"/>
                                 <Setter Property="Foreground" Value="#FFFFFF"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -160,48 +56,11 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="BestRowStyle" TargetType="DataGridRow">
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding IsBest}" Value="True">
-                    <Setter Property="Foreground" Value="#199E70"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="CardBorder" TargetType="Border">
-            <Setter Property="Background" Value="#161615"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="14,10"/>
-            <Setter Property="Margin" Value="0,0,10,10"/>
-        </Style>
-        <Style x:Key="CardLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="#C3C2B7"/>
-        </Style>
-        <Style x:Key="CardValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="24"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
-        </Style>
-        <Style x:Key="LiveDeltaValue" TargetType="TextBlock" BasedOn="{StaticResource CardValue}">
-            <Setter Property="FontSize" Value="20"/>
-            <Setter Property="Foreground" Value="#E66767"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding LiveDeltaAhead}" Value="True">
-                    <Setter Property="Foreground" Value="#199E70"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="ChartPanel" TargetType="Border">
-            <Setter Property="Background" Value="#161615"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="12"/>
-            <Setter Property="Margin" Value="0,0,0,10"/>
-        </Style>
     </Window.Resources>
 
-    <DockPanel Margin="16">
-        <!-- Status bar -->
-        <Border DockPanel.Dock="Top" Background="#161615" CornerRadius="6" Padding="14,10" Margin="0,0,0,14">
+    <DockPanel Margin="14">
+        <!-- Üst durum çubuğu -->
+        <Border DockPanel.Dock="Top" Background="#161615" CornerRadius="6" Padding="14,8" Margin="0,0,0,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
@@ -210,11 +69,15 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Orientation="Horizontal" Grid.Column="0">
+                    <TextBlock Text="PITWALL" FontWeight="Bold" FontSize="14" Foreground="#3987E5" VerticalAlignment="Center" Margin="0,0,16,0"/>
                     <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#E66767" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding StatusText}" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="13"/>
+                    <Button x:Name="DemoButton" Content="Demo" Style="{StaticResource SecondaryButton}" Padding="10,3" Margin="12,0,0,0"
+                            FontSize="12" Click="DemoButton_OnClick" ToolTip="iRacing olmadan dene"/>
                 </StackPanel>
 
                 <StackPanel Orientation="Horizontal" Grid.Column="2" HorizontalAlignment="Right">
+                    <TextBlock x:Name="SessionTypeText" FontSize="12" Foreground="#E5A939" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <TextBlock Text="{Binding TrackName}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock Text=" · " Foreground="#C3C2B7" VerticalAlignment="Center"/>
                     <TextBlock Text="{Binding CarName}" FontSize="13" Foreground="#C3C2B7" VerticalAlignment="Center"/>
@@ -222,8 +85,24 @@
             </Grid>
         </Border>
 
-        <TabControl Background="Transparent" BorderThickness="0">
-            <TabItem Header="Canlı Telemetri">
+        <TabControl x:Name="MainTabs" Style="{StaticResource NavTabControl}" Background="Transparent" BorderThickness="0"
+                    ItemContainerStyle="{StaticResource NavTabItem}">
+            <TabItem Header="Kokpit" Tag="&#xEC4A;">
+                <views:DashboardView x:Name="DashboardView"/>
+            </TabItem>
+            <TabItem Header="Yarış" Tag="&#xE7C1;">
+                <views:RaceView x:Name="RaceView"/>
+            </TabItem>
+            <TabItem Header="Sıralama" Tag="&#xE8FD;">
+                <views:StandingsView x:Name="StandingsView"/>
+            </TabItem>
+            <TabItem Header="Yakıt" Tag="&#xE8EF;">
+                <views:FuelView x:Name="FuelView"/>
+            </TabItem>
+            <TabItem Header="Turlar" Tag="&#xE916;">
+                <views:LapsView x:Name="LapsView"/>
+            </TabItem>
+            <TabItem Header="Telemetri" Tag="&#xE9D9;">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="0,12,0,0">
                         <WrapPanel>
@@ -281,7 +160,7 @@
                             <StackPanel>
                                 <TextBlock Text="Gaz / Fren (%)" Style="{StaticResource CardLabel}" Margin="0,0,0,4"/>
                                 <lvc:CartesianChart Series="{Binding ThrottleBrakeSeries}" XAxes="{Binding TimeAxis}" YAxes="{Binding PercentAxis}"
-                                                     Background="Transparent" TooltipPosition="Hidden"/>
+                                                     Background="Transparent" TooltipPosition="Hidden" EasingFunction="{x:Null}" AnimationsSpeed="0:0:0"/>
                             </StackPanel>
                         </Border>
 
@@ -289,7 +168,7 @@
                             <StackPanel>
                                 <TextBlock Text="Direksiyon Torku (Nm)" Style="{StaticResource CardLabel}" Margin="0,0,0,4"/>
                                 <lvc:CartesianChart Series="{Binding SteeringSeries}" XAxes="{Binding TimeAxis}" YAxes="{Binding TorqueAxis}"
-                                                     Background="Transparent" TooltipPosition="Hidden"/>
+                                                     Background="Transparent" TooltipPosition="Hidden" EasingFunction="{x:Null}" AnimationsSpeed="0:0:0"/>
                             </StackPanel>
                         </Border>
 
@@ -297,14 +176,14 @@
                             <StackPanel>
                                 <TextBlock Text="Hız (km/s)" Style="{StaticResource CardLabel}" Margin="0,0,0,4"/>
                                 <lvc:CartesianChart Series="{Binding SpeedSeries}" XAxes="{Binding TimeAxis}" YAxes="{Binding SpeedAxis}"
-                                                     Background="Transparent" TooltipPosition="Hidden"/>
+                                                     Background="Transparent" TooltipPosition="Hidden" EasingFunction="{x:Null}" AnimationsSpeed="0:0:0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Header="Tur Karşılaştırma">
+            <TabItem Header="Karşılaştır" Tag="&#xE9D2;">
                 <Grid Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="360"/>
@@ -373,7 +252,7 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Sürüş Çizgisi">
+            <TabItem Header="Pist" Tag="&#xE707;">
                 <Grid Margin="0,12,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="340"/>
@@ -433,6 +312,8 @@
                                          Style="{StaticResource MetricPill}" Checked="LineSource_OnChecked"/>
                             <RadioButton Content="En iyi" Tag="Best" GroupName="LineSource"
                                          Style="{StaticResource MetricPill}" Checked="LineSource_OnChecked"/>
+                            <RadioButton Content="Delta" Tag="Delta" GroupName="LineSource" ToolTip="Seçili tur (yoksa son tur) en iyiye göre: yeşil kazanç, kırmızı kayıp"
+                                         Style="{StaticResource MetricPill}" Checked="LineSource_OnChecked"/>
                             <RadioButton Content="Seçili" Tag="Selected" GroupName="LineSource"
                                          Style="{StaticResource MetricPill}" Checked="LineSource_OnChecked"/>
                             <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
@@ -458,33 +339,41 @@
                 </Grid>
             </TabItem>
 
-            <TabItem Header="Sıralama">
-                <DataGrid x:Name="StandingsDataGrid" AutoGenerateColumns="False" IsReadOnly="True" Margin="0,12,0,0"
-                          Background="#161615" Foreground="White" RowBackground="#161615" AlternatingRowBackground="#1B1B1A"
-                          BorderThickness="0" GridLinesVisibility="None" HeadersVisibility="Column" RowHeaderWidth="0"
-                          ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}" CellStyle="{StaticResource DarkCellStyle}">
-                    <DataGrid.RowStyle>
-                        <Style TargetType="DataGridRow">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding IsPlayer}" Value="True">
-                                    <Setter Property="Background" Value="#26325A"/>
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding OnPitRoad}" Value="True">
-                                    <Setter Property="Foreground" Value="#E5A939"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </DataGrid.RowStyle>
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="P" Binding="{Binding PosText}" Width="44"/>
-                        <DataGridTextColumn Header="#" Binding="{Binding Number}" Width="50"/>
-                        <DataGridTextColumn Header="Sürücü" Binding="{Binding Name}" Width="*"/>
-                        <DataGridTextColumn Header="Sınıf" Binding="{Binding ClassName}" Width="80"/>
-                        <DataGridTextColumn Header="Fark" Binding="{Binding GapText}" Width="70"/>
-                        <DataGridTextColumn Header="Son tur" Binding="{Binding LastText}" Width="90"/>
-                        <DataGridTextColumn Header="" Binding="{Binding PitText}" Width="50"/>
-                    </DataGrid.Columns>
-                </DataGrid>
+            <TabItem Header="Rakip" Tag="&#xE716;">
+                <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <ComboBox x:Name="RivalComboBox" Width="260" DisplayMemberPath="Display"
+                                  SelectionChanged="RivalComboBox_SelectionChanged"/>
+                        <TextBlock x:Name="RivalStatusText" Foreground="#C3C2B7" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" x:Name="RivalCornersDataGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                              Background="#161615" Foreground="White" RowBackground="#161615" AlternatingRowBackground="#1B1B1A"
+                              BorderThickness="0" GridLinesVisibility="None" HeadersVisibility="Column" RowHeaderWidth="0"
+                              ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}" CellStyle="{StaticResource DarkCellStyle}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Viraj" Binding="{Binding Label}" Width="70"/>
+                            <DataGridTextColumn Header="Sen fren" Binding="{Binding PlayerText}" Width="100"/>
+                            <DataGridTextColumn Header="Rakip fren" Binding="{Binding RivalText}" Width="100"/>
+                            <DataGridTextColumn Header="Fark" Binding="{Binding DeltaText}" Width="90"/>
+                            <DataGridTextColumn Header="Apex km/s (sen / rakip)" Binding="{Binding ApexText}" Width="170"/>
+                            <DataGridTextColumn Header="" Binding="{Binding Verdict}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Gelişim" Tag="&#xE7BE;">
+                <views:ImprovementView x:Name="ImprovementView"/>
+            </TabItem>
+            <TabItem Header="AI Koç" Tag="&#xE99A;">
+                <views:CoachView x:Name="CoachView"/>
+            </TabItem>
+            <TabItem Header="Ayarlar" Tag="&#xE713;">
+                <views:SettingsView x:Name="SettingsView"/>
             </TabItem>
         </TabControl>
     </DockPanel>
